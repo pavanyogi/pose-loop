@@ -55,6 +55,9 @@ body.dropping #stage{outline:4px dashed var(--mark);outline-offset:-12px}
 #nowInfo{color:#aebdb7;white-space:nowrap}
 #counter{margin-left:auto;font:400 20px/1 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
 #counter small{color:#aebdb7;font-size:14px}
+#player #timeBtn,#player #timeBox{font:inherit;font-variant-numeric:inherit;height:34px;min-height:0;padding:0 9px;border-radius:7px;vertical-align:middle}
+#player #timeBox{width:7em;background:#fff;color:#14201c;border:2px solid #ffd21f;text-align:right}
+#player #timeBox[hidden]{display:none}
 
 /* tape: section blocks above, playhead track below */
 #tape{margin:10px 18px 0;overflow:hidden}
@@ -175,6 +178,7 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   #nowInfo{display:none}
   #counter{font-size:16px}
   #counter small{font-size:12px}
+  #player #timeBtn,#player #timeBox{height:40px}
   #tape{margin:6px 12px 0}
   #controls{padding:6px 12px 10px;gap:7px}
   #moves,#speeds{width:100%}
@@ -249,7 +253,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
     <div id="deck">
     <div id="now">
       <div id="nowName">Whole video</div><div id="nowInfo"></div>
-      <div id="counter">0:00.0 <small>/ 0:00.0</small></div>
+      <div id="counter"><button id="timeBtn" title="Type a time to jump to (T)" aria-label="Jump to a time">0:00.0</button><input id="timeBox" hidden autocomplete="off" enterkeyhint="go" placeholder="min:sec" aria-label="Time to jump to"> <small id="total">/ 0:00.0</small></div>
     </div>
     <div id="tape"><div id="strip">
       <div id="lane"></div>
@@ -580,7 +584,7 @@ const sideways = matchMedia("(orientation:landscape) and (max-height:500px)");
 let idleTimer;
 function wake() {                     // show the controls, and hide them again after a few seconds of playing
   $("player").classList.remove("idle"); clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => { if (!v.paused && sideways.matches) $("player").classList.add("idle"); }, 4000);
+  idleTimer = setTimeout(() => { if (!v.paused && sideways.matches && $("timeBox").hidden) $("player").classList.add("idle"); }, 4000);
 }
 v.addEventListener("click", () => {
   if (sideways.matches && $("player").classList.contains("idle")) return wake();      // the first tap only brings the controls back
@@ -609,6 +613,31 @@ PRESETS.forEach(s => {
   $("speeds").append(b);
 });
 $("speed").onchange = e => setSpeed(parseFloat(e.target.value));
+
+/* ---------- typing a time ---------- */
+// Phone number pads have no colon, so plain digits work too: 1230 is 12:30 and 10530 is 1:05:30.
+const colons = x => x.replace(/\D/g, "").replace(/\B(?=(\d\d)+$)/g, ":");
+function openTime() {
+  if (!usable()) return;
+  const b = $("timeBox"); b.value = ""; b.hidden = false; $("timeBtn").hidden = true; b.focus(); wake();
+}
+function closeTime() { $("timeBox").hidden = true; $("timeBtn").hidden = false; wake(); }
+function jumpToTyped() {
+  const text = $("timeBox").value.trim();
+  if (!text) return closeTime();
+  const t = parseClock(/^\d{3,6}$/.test(text) ? colons(text) : text);
+  if (!Number.isFinite(t)) return toast("Write the time like 12:30 or 1:05:30.");
+  if (len && t >= len) return toast(`This video ends at ${clock(len)}.`);
+  const looping = loop && !!active();
+  closeTime(); goTo(t, true);
+  const p = looping && poseAt(t);
+  if (p) activeId = p.id;             // Loop stays on, now for the pose at that time
+  renderState(); reveal();
+}
+$("timeBtn").onclick = openTime;
+$("timeBox").onblur = closeTime;
+$("timeBox").onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); jumpToTyped(); } else if (e.key === "Escape") closeTime(); };
+if (touch) { $("timeBox").inputMode = "numeric"; $("timeBox").oninput = e => { e.target.value = colons(e.target.value).slice(-8); }; }
 
 /* ---------- marking ---------- */
 const same = (a, b) => a.name === b.name && a.start === b.start && a.end === b.end;
@@ -823,6 +852,7 @@ function renderState() {
   $("nowInfo").textContent = p ? `${i + 1} of ${list.length}${loop ? ", looping" : ""}` : openStart !== null ? `started at ${clock(openStart)}` : "";
   $("play").textContent = playing() ? "Pause" : "Play";
   $("play").disabled = $("stop").disabled = !usable();
+  $("timeBtn").disabled = !usable();
   $("loop").disabled = !usable() || !list.length;
   $("loop").classList.toggle("sel", !!p && loop); $("loop").setAttribute("aria-pressed", !!p && loop);
   $("prev").disabled = !usable() || !list.length || i === 0;
@@ -845,7 +875,7 @@ function renderAll() { renderList(); renderLane(); }
   const text = clock(t);
   if ($("counter").dataset.t !== text + d) {
     $("counter").dataset.t = text + d;
-    $("counter").replaceChildren(text + " ", el("small", "", "/ " + clock(d)));
+    $("timeBtn").textContent = text; $("total").textContent = "/ " + clock(d);
     const tr = $("track"); tr.setAttribute("aria-valuemax", d); tr.setAttribute("aria-valuenow", round(t)); tr.setAttribute("aria-valuetext", text);
   }
   if (d) follow(t);
@@ -1136,7 +1166,7 @@ document.addEventListener("keydown", e => {
   if (e.target.matches("input:not([type=checkbox]),textarea,select")) return;
   const k = e.key.toLowerCase();
   if (k === " " && e.target.matches("button,input")) return;
-  const run = { " ": toggle, n: () => !$("next").disabled && step(1), p: () => !$("prev").disabled && step(-1), x: stop, l: toggleLoop, s: markStart, e: markEnd,
+  const run = { " ": toggle, n: () => !$("next").disabled && step(1), p: () => !$("prev").disabled && step(-1), x: stop, l: toggleLoop, t: openTime, s: markStart, e: markEnd,
     f: fullscreen, arrowleft: () => skip(-5), arrowright: () => skip(5), "[": () => setSpeed(speed - 0.05), "]": () => setSpeed(speed + 0.05) }[k];
   if (!run || (e.repeat && !k.startsWith("arrow"))) return;
   e.preventDefault(); if (usable()) run();
