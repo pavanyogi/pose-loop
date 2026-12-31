@@ -36,7 +36,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 370px}
 #player{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--deck);color:var(--deck-ink)}
 #stage{flex:1;min-height:0;position:relative;background:#0c1412}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;background:#0c1412}
 #empty h2{font:600 26px/1.2 var(--num);margin:0}
 #empty p{margin:0;color:#aebdb7;max-width:46ch}
 body.dropping #stage{outline:4px dashed var(--mark);outline-offset:-12px}
@@ -223,7 +223,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
     <div id="stage">
       <video id="v" playsinline></video>
       <div id="empty">
-        <h2>Open a yoga video to begin</h2>
+        <h2 id="emptyTitle">Open a yoga video to begin</h2>
         <p id="emptyMsg">Choose a video file from this device. Your poses are saved and come back when you open the same video again.</p>
         <button class="primary" id="openBtn2">Open video</button>
       </div>
@@ -343,11 +343,14 @@ const validList = (list, extra) => (Array.isArray(list) ? list : []).filter(p =>
   });
 
 /* ---------- opening a video ---------- */
+let back = null, tries = 0, lastError = 0, retryTimer;      // back: where to go on after the video was interrupted
 function openFile(f) {
   if (!f) return;
   if (job) return toast("Wait for the AI suggestions, or cancel them, before opening another video.");
   file = f; ready = false; key = "";
   poses = []; review = null; activeId = editId = openStart = zoom = null;
+  if (back && back.size !== f.size) back = null;
+  tries = 0; clearTimeout(retryTimer);
   if (fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl = URL.createObjectURL(f);
   v.src = fileUrl;
@@ -357,6 +360,15 @@ function openFile(f) {
 v.addEventListener("loadedmetadata", () => {
   if (!Number.isFinite(v.duration) || !v.duration) return openFailed();
   ready = true;
+  const again = back; back = null;
+  if (again) {
+    v.currentTime = Math.min(again.t, v.duration - 0.1);
+    if (key) {                        // the same opening goes on: the poses are still here
+      $("empty").hidden = true; document.body.classList.add("ready");
+      setSpeed(speed); renderAll(); if (again.play) start();
+      return;
+    }
+  }
   key = `poseloop:${file.name}:${file.size}`;
   if (!localStorage.getItem(key)) {   // Android may give the same video another name, so look for one of exactly this size
     const k = Object.keys(localStorage).find(k => k.startsWith("poseloop:") && k.endsWith(":" + file.size));
@@ -374,11 +386,32 @@ v.addEventListener("loadedmetadata", () => {
   if (poses.length) toast(`Your ${poses.length} saved poses are back.` + (twins ? ` Removed ${twins} that were in the list twice.` : ""));
   if (!v.videoWidth) toast("Only the sound of this video can be played by this browser.");
 });
-v.addEventListener("error", () => { if (v.getAttribute("src")) openFailed(); });
-function openFailed() {
-  ready = false; key = ""; document.body.classList.remove("ready");
+v.addEventListener("error", () => {
+  if (!v.getAttribute("src")) return;
+  if (ready || back && key) recover(); else openFailed();
+});
+async function recover() {            // phones can interrupt a video that plays well: load it again and go on from the same place
+  const f = file, now = Date.now(), why = v.error ? `${v.error.code} ${v.error.message}`.trim() : "";
+  if (ready) back = { t: v.currentTime, play: !v.paused, size: f.size };
+  tries = now - lastError > 20000 ? 1 : tries + 1; lastError = now; ready = false;
+  try { await f.slice(0, 1).arrayBuffer(); await f.slice(f.size - 1).arrayBuffer(); }
+  catch { if (file === f) openFailed("Your phone or computer stopped sharing this video with the app. Press Open video and choose it again. Your poses are safe."); return; }
+  if (file !== f) return;
+  if (tries > 4) return openFailed(`The video keeps stopping here. Press Open video and choose it again. Your poses are safe. (Detail: ${why || "unknown"})`);
+  if (tries > 2) back.t += 1;         // the same spot failed twice: step over it
+  const reload = () => {
+    if (file !== f || ready) return;
+    if (document.hidden) return document.addEventListener("visibilitychange", reload, { once: true });
+    URL.revokeObjectURL(fileUrl); fileUrl = URL.createObjectURL(f); v.src = fileUrl;
+  };
+  retryTimer = setTimeout(reload, 250 * tries);
+}
+function openFailed(message) {        // the key is kept, so changes to the poses are still saved
+  ready = false; document.body.classList.remove("ready");
   $("empty").hidden = false;
-  $("emptyMsg").textContent = "This browser cannot play that file. Try it in Chrome or Edge, or convert it to MP4 (H.264) first.";
+  activeId = null; v.pause();
+  $("emptyTitle").textContent = key ? "The video stopped" : "This video did not open";
+  $("emptyMsg").textContent = message || "This browser cannot play that file. Try it in Chrome or Edge, or convert it to MP4 (H.264) first." + (v.error ? ` (Detail: ${v.error.code} ${v.error.message})` : "");
   renderAll();
 }
 
@@ -498,7 +531,8 @@ function markEnd() { if (ready && !review && closeOpen()) renderAll(); }
 /* ---------- editing ---------- */
 function setTime(p, which, t) {
   t = round(t);
-  if (!Number.isFinite(t)) toast("Write times like 1:05.5");
+  if (!ready) toast("Open the video again before changing times.");
+  else if (!Number.isFinite(t)) toast("Write times like 1:05.5");
   else if (which === "start" ? t < 0 || t > p.end - MIN : t < p.start + MIN || t > v.duration + 0.1)
     toast(which === "start" ? "The start must come before the end." : "The end must come after the start and inside the video.");
   else { p[which] = Math.min(t, v.duration); save(); }
