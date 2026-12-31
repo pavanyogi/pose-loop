@@ -235,10 +235,10 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
     <div id="stage">
       <video id="v" playsinline></video>
       <div id="copy" hidden>
-        <h2>Copying the video into the app</h2>
+        <h2 id="copyTitle">Copying the video into the app</h2>
         <progress id="copyBar" max="100" value="0"></progress>
         <p id="copyMsg" role="status"></p>
-        <button id="copySkip">Play without copying</button>
+        <div><button class="primary" id="copyAgain" hidden>Choose it again</button> <button id="copySkip">Play without copying</button></div>
       </div>
       <div id="empty">
         <h2 id="emptyTitle">Open a yoga video to begin</h2>
@@ -964,55 +964,84 @@ async function openStored(id) {
   it.when = Date.now(); setShelf(o); openFile(f, it.name);
   return true;
 }
-async function pick(f) {
+const isVideo = f => /^video\//.test(f.type) || /\.(mp4|m4v|mov|mkv|webm|3gp|avi|ts)$/i.test(f.name);
+async function pick(f, handle) {
   if (!f) return;
   if (!KEEP) return openFile(f);
-  if (copying) return toast("Wait for the copy to finish first.");
+  note(`Chosen "${f.name}" ${mb(f.size)} ${f.type || "no type"}, changed ${new Date(f.lastModified).toISOString()}, by ${handle ? "file handle" : "file box"}`);
+  if (copying) {
+    if (!copying.again) return toast("Wait for the copy to finish first.");
+    if (f.size !== copying.size) return toast("That is a different file. Choose the same video, so the copy can go on.");
+    return copying.again({ f, handle });
+  }
+  if (!isVideo(f)) return toast("That is not a video. Choose an MP4 file.");
   const id = f.size + "." + (/\.([a-z0-9]{2,4})$/i.exec(f.name)?.[1] || "mp4").toLowerCase();
   if (shelf()[id] && await openStored(id)) return;
-  note(`Chosen "${f.name}" ${mb(f.size)} ${f.type}, changed ${new Date(f.lastModified).toISOString()}`);
-  const me = copying = { skip: false }; let w = null, dir = null, at = 0, reading = false, lock = null;
-  v.pause(); $("copyBar").value = 0; $("copyMsg").textContent = "This is needed only once. Keep the app open."; $("copy").hidden = false; scrollTo(0, 0);
+  let name = f.name;
+  const size = f.size, me = copying = { skip: false, again: null, size };
+  let w = null, dir = null, at = 0, lock = null, spent = 0;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const show = text => {
+    const done = 100 * at / size, left = at ? spent / at * (size - at) / 1000 : 0;
+    $("copyBar").value = done;
+    $("copyMsg").textContent = text || `${Math.floor(done)}% of ${mb(size)}${at > 4e7 ? `, about ${left < 60 ? Math.ceil(left) + " seconds" : Math.ceil(left / 60) + " minutes"} left` : ""}. This is needed only once. Keep the app open.`;
+  };
+  const panel = asking => {
+    $("copyTitle").textContent = asking ? "Your phone stopped the copy" : "Copying the video into the app";
+    $("copyAgain").hidden = !asking; $("copySkip").textContent = asking ? "Cancel" : "Play without copying"; $("copy").hidden = false;
+  };
+  v.pause(); panel(false); show("Starting. Keep the app open."); scrollTo(0, 0);
   try {
     const q = await navigator.storage.estimate(); note(`Storage: ${mb(q.usage)} used of ${mb(q.quota)}`);
-    if (q.quota - q.usage < f.size * 1.02) throw Object.assign(new Error("not enough free space"), { name: "QuotaExceededError" });
+    if (q.quota - q.usage < size * 1.02) throw Object.assign(new Error("not enough free space"), { name: "QuotaExceededError" });
     navigator.storage.persist?.().then(ok => note("Storage kept by the browser: " + ok)).catch(() => { });
     lock = await navigator.wakeLock?.request("screen").catch(() => null);
     dir = await room(); w = await (await dir.getFileHandle(id, { create: true })).createWritable();
-    const STEP = 8 * 1024 * 1024, t0 = Date.now();
-    while (at < f.size && !me.skip) {
-      let part = null;
-      for (let n = 1; !part; n++) {
-        reading = true;
-        try { part = await f.slice(at, at + STEP).arrayBuffer(); }
-        catch (e) { note(`Copy: reading at ${mb(at)} failed, try ${n}. ${why(e)}`); if (n >= 4) throw e; await new Promise(r => setTimeout(r, 500 * n)); }
+    const t0 = Date.now(), BLOCK = 4 * 1024 * 1024;
+    let fails = 0;
+    while (at < size && !me.skip) {
+      // One long read: the phone checks the permission when a file is opened, so open it as seldom as possible.
+      const from = at, t1 = Date.now(); let reader = null, held = [], n = 0, bad = null;
+      const flush = async () => { if (!n) return; await w.write(new Blob(held)); at += n; held = []; n = 0; };
+      try { reader = (at ? f.slice(at) : f).stream().getReader(); } catch (e) { bad = e; }
+      while (!bad && !me.skip) {
+        let got;
+        try { got = await reader.read(); } catch (e) { bad = e; break; }
+        if (got.done) break;
+        held.push(got.value); n += got.value.byteLength;
+        if (n >= BLOCK) { await flush(); spent = Date.now() - t0; show(); }
       }
-      reading = false;
-      await w.write(part); at += part.byteLength;
-      const done = 100 * at / f.size, left = (Date.now() - t0) / at * (f.size - at) / 1000;
-      $("copyBar").value = done;
-      $("copyMsg").textContent = `${Math.floor(done)}% of ${mb(f.size)}${at > 5 * STEP ? `, about ${left < 60 ? Math.ceil(left) + " seconds" : Math.ceil(left / 60) + " minutes"} left` : ""}. This is needed only once. Keep the app open.`;
+      if (me.skip) { reader?.cancel().catch(() => { }); break; }
+      await flush(); show();
+      if (at >= size) break;
+      note(`Copy: reading stopped at ${mb(at)} after ${((Date.now() - t1) / 1000).toFixed(1)} s. ${bad ? why(bad) : "The file ended early"}`);
+      fails = at - from > BLOCK ? 1 : fails + 1;
+      if (handle) try { const g = await handle.getFile(); if (g.size === size) { f = g; note("Got a fresh link to the file"); } } catch (e) { note("No fresh link. " + why(e)); }
+      if (fails < 3) { await wait(300 * fails); continue; }
+      panel(true); show(`${Math.floor(100 * at / size)}% is copied and kept. Choose the same video again and the copy goes on from there.`);
+      const next = await new Promise(ok => { me.again = ok; });
+      me.again = null; fails = 0; if (!next) break;
+      ({ f, handle } = next); name = f.name; panel(false); show();
     }
-    if (me.skip) { await w.abort(); w = null; await dir.removeEntry(id).catch(() => { }); note("Copy skipped"); return openFile(f); }
+    if (me.skip) {
+      await w.abort(); w = null; await dir.removeEntry(id).catch(() => { }); note("Copy skipped");
+      return me.asked ? closeVideo() : openFile(f);
+    }
     await w.close(); w = null;
     note(`Copied ${mb(at)} in ${Math.round((Date.now() - t0) / 1000)} s`);
-    const o = shelf(); o[id] = { name: f.name, size: f.size, when: Date.now() }; setShelf(o);
+    const o = shelf(); o[id] = { name, size, when: Date.now() }; setShelf(o);
     if (!await openStored(id)) throw new Error("the copy is not complete");
     toast("The video is now inside the app. Next time it opens by itself.");
   } catch (e) {
     note("Copy failed. " + why(e));
     if (w) await w.abort().catch(() => { });
     if (dir) await dir.removeEntry(id).catch(() => { });
-    if (reading) {
-      openFile(f);                    // shows the poses if it can still be opened at all
-      toast(`Your phone stopped sharing the video after ${mb(at)}. Press Details and send a screenshot.`);
-    } else {
-      openFile(f);
-      toast(e?.name === "QuotaExceededError" ? "Not enough free space to keep a copy, so the video plays from your phone's folder." : "The video could not be copied, so it plays from your phone's folder.");
-    }
+    openFile(f);
+    toast(e?.name === "QuotaExceededError" ? "Not enough free space to keep a copy, so the video plays from your phone's folder." : "The video could not be copied, so it plays from your phone's folder.");
   } finally { copying = null; $("copy").hidden = true; lock?.release().catch(() => { }); }
 }
-$("copySkip").onclick = () => { if (copying) copying.skip = true; };
+$("copySkip").onclick = () => { if (!copying) return; copying.skip = true; if (copying.again) { copying.asked = true; copying.again(null); } };
+$("copyAgain").onclick = () => browse();
 function closeVideo() {
   file = null; title = ""; key = ""; len = 0; ready = busy = false; back = null; clearTimeout(retryTimer);
   poses = []; review = null; activeId = editId = openStart = zoom = null;
@@ -1033,7 +1062,15 @@ function showShelf() {
   }
   if (!box.children.length) box.append(el("li", "", "No videos yet."));
 }
-const browse = () => { $("file").value = ""; $("file").click(); };      // the choice is not cleared afterwards: that could end the phone's permission
+async function browse() {
+  // The phone's photo picker lends a video only for a moment. The Files chooser gives a lasting link, so ask for that one.
+  if (KEEP && window.showOpenFilePicker) {
+    try { const [h] = await showOpenFilePicker(); return pick(await h.getFile(), h); }
+    catch (e) { if (e?.name === "AbortError") return; note("Files chooser failed. " + why(e)); }
+  }
+  $("file").value = ""; $("file").click();      // not cleared afterwards: that could end the phone's permission
+}
+if (KEEP) $("file").removeAttribute("accept");  // asking for "video" brings up the photo picker
 $("openBtn").onclick = $("openBtn2").onclick = () => { if (KEEP && !copying && Object.keys(shelf()).length) { showShelf(); $("shelfDlg").showModal(); } else browse(); };
 $("shelfAdd").onclick = () => { $("shelfDlg").close(); browse(); };
 $("file").onchange = e => pick(e.target.files[0]);
