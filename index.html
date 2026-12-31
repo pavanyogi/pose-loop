@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en" data-app="phone">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2f2b">
+<title>Pose Loop</title>
+<style>
+:root{
+  --bg:#e6ebe6; --panel:#f6f8f5; --ink:#1b2a26; --soft:#55655f; --line:#c6d0c9;
+  --mat:#7b2d5b; --mat-soft:#ecdbe5; --deck:#1f2f2b; --deck-line:#3b4f49; --deck-ink:#e8efeb; --mark:#f2b63d;
+  --num:"Bahnschrift","DIN Alternate","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 12px;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--mat)}
+button:disabled{opacity:.4;cursor:default}
+button.primary{background:var(--mat);border-color:var(--mat);color:#fff;font-weight:600}
+button.primary:hover:not(:disabled){background:#65244b}
+button.quiet{border-color:transparent;background:transparent;color:var(--soft)}
+button.quiet:hover:not(:disabled){color:var(--mat);border-color:transparent}
+input,select,textarea{border:1px solid var(--line);border-radius:7px;background:#fff;padding:6px 9px}
+:focus-visible{outline:3px solid var(--mark);outline-offset:1px}
+
+header{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--line)}
+header h1{font:600 19px/1 var(--num);margin:0;color:var(--mat)}
+#fileName{color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 370px}
+
+/* player */
+#player{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--deck);color:var(--deck-ink)}
+#stage{flex:1;min-height:0;position:relative;background:#0c1412}
+video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px}
+#empty h2{font:600 26px/1.2 var(--num);margin:0}
+#empty p{margin:0;color:#aebdb7;max-width:46ch}
+body.dropping #stage{outline:4px dashed var(--mark);outline-offset:-12px}
+#now{display:flex;align-items:baseline;gap:14px;padding:10px 18px 0}
+#nowName{font:600 25px/1.2 var(--num);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#nowInfo{color:#aebdb7;white-space:nowrap}
+#counter{margin-left:auto;font:400 20px/1 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+#counter small{color:#aebdb7;font-size:14px}
+
+/* tape: section blocks above, playhead track below */
+#tape{margin:10px 18px 0;overflow:hidden}
+#strip{position:relative}
+#tape.big{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:auto;scrollbar-color:#93aaa1 var(--deck-line);padding-bottom:4px}
+#tape.big #lane{height:68px}
+#tape.big #lane button{height:64px;padding:3px 6px;overflow:clip;text-align:left;font-size:13px;line-height:15px;white-space:normal}
+#tape.big #lane button span{position:sticky;left:7px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;width:fit-content;max-width:100%;font:12px/14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+#tape.big #lane button b{position:sticky;left:7px;display:block;width:fit-content;font-weight:600}
+#tape:not(.big) #lane button span{display:none}
+#tape.big #lane .open{height:64px}
+#lane{position:relative;height:26px}
+#lane button{position:absolute;top:0;height:22px;min-width:5px;padding:0;border:0;border-radius:4px;background:#5d756d;color:#fff;font:600 13px/22px var(--num);overflow:hidden}
+#lane button:hover{background:#7b958c}
+#lane button.on{background:var(--mark);color:#26190a;z-index:1}
+#lane button.sug{background:repeating-linear-gradient(135deg,#8b5574 0 6px,#75415f 6px 12px)}
+#lane button.sug.on{background:var(--mark)}
+#lane .open{position:absolute;top:0;height:22px;background:var(--mark);opacity:.6;border-radius:4px;min-width:3px}
+#track{position:relative;touch-action:none;height:16px;cursor:pointer;border-radius:4px}
+#track::before{content:"";position:absolute;left:0;right:0;top:5px;height:6px;border-radius:3px;background:var(--deck-line)}
+#done{position:absolute;left:0;top:5px;height:6px;border-radius:3px;background:#93aaa1}
+/* an image, not a background colour: dark-mode extensions repaint colours and made it almost black */
+#head{position:absolute;top:-2px;width:8px;height:20px;margin-left:-4px;pointer-events:none}
+#head img{display:block;width:8px;height:20px}
+/* yellow frame around the pose that is playing now, an image for the same reason */
+#ring{position:absolute;z-index:1;top:0;height:22px;min-width:8px;pointer-events:none}
+#tape.big #ring{height:64px}
+li.pose img.nowbar{position:absolute;left:0;top:0;width:5px;height:100%;display:none}
+li.pose.now img.nowbar{display:block}
+
+#controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:10px 18px 14px}
+#controls>div{display:flex;align-items:center;gap:6px}
+#player button{background:transparent;border-color:var(--deck-line);color:var(--deck-ink)}
+#player button:hover:not(:disabled){border-color:var(--deck-ink)}
+#lane button,#lane button:hover{border:0!important}
+#player #lane button{background:#5d756d;color:#fff}
+#player #lane button:hover{background:#7b958c}
+#player #lane button.sug{background:repeating-linear-gradient(135deg,#8b5574 0 6px,#75415f 6px 12px)}
+#player #lane button.on{background:var(--mark);color:#26190a}
+#player button.primary{background:var(--mat);border-color:var(--mat);color:#fff}
+#player button.strong{background:var(--deck-ink);border-color:var(--deck-ink);color:var(--deck);font-weight:600;min-width:78px}
+#player button.sel{background:var(--mark);border-color:var(--mark);color:#26190a;font-weight:600}
+#speeds button{padding:6px 8px;font-family:var(--num)}
+#speed{width:68px;background:transparent;border-color:var(--deck-line);font-family:var(--num);color:var(--deck-ink)}
+#controls label{color:#aebdb7}
+#fs{margin-left:auto}
+#more{display:none}
+#player:fullscreen #nowName{font-size:40px}
+#player:fullscreen #marking{display:none}
+
+/* list */
+aside{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:6px;padding:12px 14px 8px}
+.bar h2{font:600 18px/1 var(--num);margin:0;flex:1}
+#list{flex:1;overflow:auto;margin:0;padding:0 8px 12px;list-style:none}
+.hint{color:var(--soft);padding:6px 14px 12px;margin:0}
+.hint kbd{font:600 13px var(--num);border:1px solid var(--line);border-radius:4px;padding:0 5px;background:#fff}
+li.pose{position:relative;border-radius:9px;border-top:2px solid transparent}
+li.pose .row{display:flex;align-items:center;gap:4px;border-radius:9px;padding:2px 4px}
+li.pose .row:hover{background:#e9efe9}
+li.pose.on .row{background:var(--mat-soft)}
+li.pose.over{border-top-color:var(--mat)}
+li.pose .grip{cursor:grab;color:#8b9a93;padding:6px 3px;user-select:none}
+li.pose .play{flex:1;min-width:0;display:grid;grid-template-columns:26px minmax(0,1fr);text-align:left;border:0;background:none;padding:7px 4px;white-space:normal}
+li.pose .no{font:600 17px/1.3 var(--num);color:var(--mat);grid-row:span 2}
+li.pose .nm{font-weight:600;overflow-wrap:anywhere}
+li.pose .tm{color:var(--soft);font:14px/1.4 var(--num);font-variant-numeric:tabular-nums}
+li.pose .why{grid-column:2;color:var(--soft);font-size:13px}
+li.pose input[type=checkbox]{width:18px;height:18px;accent-color:var(--mat);margin:0 4px}
+.edit{padding:6px 10px 14px 36px;display:grid;gap:8px}
+.edit label{display:grid;gap:3px;color:var(--soft);font-size:13px}
+.edit input{color:var(--ink);font-size:15px;width:100%}
+.edit .time{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px;align-items:end}
+.edit .time button{padding:6px 8px;font-size:14px}
+.edit .acts{display:flex;flex-wrap:wrap;gap:4px}
+.edit .acts button{padding:5px 9px;font-size:14px}
+.foot{border-top:1px solid var(--line);padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px}
+#job{margin:0 14px 10px;padding:10px 12px;border-radius:9px;background:var(--mat-soft);display:flex;align-items:center;gap:10px}
+#job span{flex:1}
+
+dialog{border:0;border-radius:14px;padding:22px 24px;width:min(560px,calc(100vw - 32px));color:var(--ink);background:var(--panel)}
+dialog::backdrop{background:rgba(12,20,18,.6)}
+dialog h2{font:600 22px/1.2 var(--num);margin:0 0 6px}
+dialog p{margin:0 0 14px;color:var(--soft)}
+dialog textarea{width:100%;height:150px;resize:vertical}
+dialog .opt{display:flex;gap:9px;align-items:center;margin:0 0 10px}
+dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.err{color:#9c2222!important}
+#toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:9px;padding:10px 16px;display:flex;gap:14px;align-items:center;max-width:90vw;z-index:9}
+#toast button{background:none;border:0;color:var(--mark);font-weight:600;padding:0}
+@media(max-width:980px){main{grid-template-columns:minmax(0,1fr) 310px}}
+@media(max-width:700px){
+  body{height:auto}
+  header{flex-wrap:wrap}
+  main{display:block}
+  #player{position:sticky;top:0;z-index:2}
+  #stage{height:min(56.25vw,38vh);flex:none}
+  #now{flex-wrap:wrap}
+}
+@media(max-width:700px){main:has(aside input:not([type=checkbox]):focus) #player{position:static}}      /* leave room for the phone's keyboard */
+/* fingers instead of a mouse */
+@media(pointer:coarse){
+  li.pose .grip{display:none}
+  li.pose .row>button:last-child,.foot button,.edit button{min-height:44px}
+  li.pose input[type=checkbox]{width:24px;height:24px}
+  #track{height:30px}
+  #track::before,#done{top:12px}
+  #head{top:4px;width:10px;height:22px;margin-left:-5px}
+  #head img{width:10px;height:22px}
+  button{touch-action:manipulation}
+}
+/* phone held upright */
+@media(max-width:560px){
+  header{padding:7px 12px;flex-wrap:nowrap}
+  header h1{font-size:17px}
+  #now{padding:8px 12px 0;gap:0 10px;flex-wrap:nowrap}
+  #nowName{font-size:18px;flex:1}
+  #nowInfo{display:none}
+  #counter{font-size:16px}
+  #counter small{font-size:12px}
+  #tape{margin:6px 12px 0}
+  #controls{padding:6px 12px 10px;gap:7px}
+  #moves,#speeds{width:100%}
+  #controls #moves button{flex:1;min-width:0;min-height:46px;padding:6px 2px}
+  #controls #speeds button{flex:1;min-width:0;min-height:40px;padding:6px 0}
+  #fs{margin:0}
+  #fs,#more,#zoom{flex:1;min-height:42px}
+  #more{display:block;order:1}
+  #custom,#marking,#zoom{order:2}
+  #marking button{min-height:42px}
+  #player:not(.more) #custom,#player:not(.more) #marking,#player:not(.more) #zoom{display:none}
+}
+/* phone held sideways: the video fills the screen and the controls lie over it */
+@media(orientation:landscape) and (max-height:500px){
+  body{height:auto}
+  body.ready header{display:none}
+  main{display:block}
+  #player{position:relative;top:auto;height:100vh;height:100dvh}
+  #stage{position:absolute;inset:0;height:auto}
+  #deck{position:absolute;left:0;right:0;bottom:0;padding:26px max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left));background:linear-gradient(transparent,rgba(12,20,18,.82) 30px);transition:opacity .25s}
+  #player.idle #deck{opacity:0;pointer-events:none}
+  body:not(.ready) #deck{display:none}
+  #now{padding:0 12px;flex-wrap:nowrap}
+  #nowName,#player:fullscreen #nowName{font-size:19px}
+  #tape{margin:4px 12px 0}
+  #tape.big #lane{height:42px}
+  #tape.big #lane button,#tape.big #ring,#tape.big #lane .open{height:38px}
+  #tape.big #lane button{padding:2px 5px;line-height:14px}
+  #tape.big #lane button span{-webkit-line-clamp:1}
+  #tape.big{scrollbar-width:none;padding-bottom:0}
+  #controls{padding:2px 12px 8px;flex-wrap:nowrap;gap:8px}
+  #controls button{min-height:42px;padding:6px 9px}
+  #speeds button{padding:6px 5px}
+  #custom,#marking,#zoom,#stop{display:none!important}
+}
+@media(prefers-reduced-motion:reduce){#deck{transition:none!important}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
+navigator.storage?.persist?.();      // ask the browser not to clear saved poses when space is short
+</script>
+</head>
+<body>
+<header>
+  <h1>Pose Loop</h1>
+  <span id="fileName">No video open</span>
+  <button id="openBtn">Open video</button>
+  <input type="file" id="file" accept="video/*,.mkv,.mov" hidden>
+</header>
+
+<main>
+  <section id="player" aria-label="Player">
+    <div id="stage">
+      <video id="v" playsinline></video>
+      <div id="empty">
+        <h2>Open a yoga video to begin</h2>
+        <p id="emptyMsg">Choose a video file from this device. Your poses are saved and come back when you open the same video again.</p>
+        <button class="primary" id="openBtn2">Open video</button>
+      </div>
+    </div>
+    <div id="deck">
+    <div id="now">
+      <div id="nowName">Whole video</div><div id="nowInfo"></div>
+      <div id="counter">0:00.0 <small>/ 0:00.0</small></div>
+    </div>
+    <div id="tape"><div id="strip">
+      <div id="lane"></div>
+      <img id="ring" alt="" hidden src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Crect x='1.5' y='1.5' rx='4' style='width:calc(100% - 3px);height:calc(100% - 3px)' fill='none' stroke='%23ffd21f' stroke-width='3'/%3E%3C/svg%3E">
+      <div id="track" role="slider" tabindex="0" aria-label="Position in video" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><div id="done"></div><div id="head"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='20'%3E%3Crect width='8' height='20' rx='3' fill='%23ffd21f'/%3E%3C/svg%3E"></div></div>
+    </div></div>
+    <div id="controls">
+      <div id="moves">
+        <button id="prev" title="Previous pose (P)">Previous</button>
+        <button id="play" class="strong" title="Play or pause (Space)">Play</button>
+        <button id="next" title="Next pose (N)">Next</button>
+        <button id="stop" title="Stop looping (X)">Stop</button>
+      </div>
+      <div id="speeds"></div>
+      <div id="custom"><label for="speed">Custom speed</label><input id="speed" type="number" min="0.25" max="3" step="0.05" value="1"></div>
+      <div id="marking">
+        <button id="markStart" title="Start a pose at this moment (S)">Mark start</button>
+        <button id="markEnd" title="End the pose at this moment (E)">Mark end</button>
+      </div>
+      <button id="zoom" hidden>Whole timeline</button>
+      <button id="fs" title="Full screen (F)">Full screen</button>
+      <button id="more" aria-expanded="false">More</button>
+    </div>
+    </div>
+  </section>
+
+  <aside aria-label="Poses">
+    <div class="bar"><h2 id="listTitle">Poses</h2><button id="aiBtn">Suggest with AI</button></div>
+    <div id="job" hidden><span id="jobMsg" role="status"></span><button id="jobCancel">Cancel</button></div>
+    <p class="hint" id="hint"></p>
+    <ol id="list"></ol>
+    <div class="foot" id="footPoses">
+      <button class="quiet" id="sortBtn">Sort by time</button>
+      <button class="quiet" id="pasteBtn">Paste list</button>
+      <button class="quiet" id="exportBtn">Save copy</button>
+      <button class="quiet" id="importBtn">Load copy</button>
+      <input type="file" id="importFile" accept=".json" hidden>
+    </div>
+    <div class="foot" id="footReview" hidden>
+      <button class="primary" id="acceptBtn">Add ticked poses</button>
+      <button id="discardBtn">Discard</button>
+      <button class="quiet" id="tickBtn">Tick all / none</button>
+    </div>
+  </aside>
+</main>
+
+<dialog id="aiDlg">
+  <form method="dialog">
+    <h2>Suggest poses with AI</h2>
+    <p>The video stays on this laptop. The spoken words (as text), small stills and your script are sent to Claude, using your Claude Code login. You check every suggestion before it is added.</p>
+    <label class="opt"><input type="checkbox" id="oSpeech" checked> <span>Use spoken instructions in</span>
+      <select id="oLang" aria-label="Spoken language"><option value="hi">Hindi / Hinglish</option><option value="en">English</option><option value="mr">Marathi</option><option value="gu">Gujarati</option><option value="ta">Tamil</option><option value="te">Telugu</option><option value="bn">Bengali</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option></select></label>
+    <label class="opt"><input type="checkbox" id="oPics" checked> <span>Use stills from the video (best for reels with only music)</span></label>
+    <label for="oScript">Script or pose names, if you have them (optional)</label>
+    <textarea id="oScript"></textarea>
+    <p class="err" id="aiErr" role="alert"></p>
+    <div class="end"><button value="cancel">Cancel</button><button class="primary" id="aiGo" type="button">Find poses</button></div>
+  </form>
+</dialog>
+
+<dialog id="pasteDlg">
+  <form method="dialog">
+    <h2>Paste a list of times</h2>
+    <p>One pose per line, such as “0:45 Cobra” or “0:45 - 1:10 Cobra”. Without an end time, a pose ends where the next one starts. You can check them before they are added.</p>
+    <textarea id="pasteText" aria-label="List of times and poses"></textarea>
+    <p class="err" id="pasteErr" role="alert"></p>
+    <div class="end"><button value="cancel">Cancel</button><button class="primary" id="pasteGo" type="button">Check the list</button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden><span></span><button hidden></button></div>
+
+<script>
+"use strict";
+const PHONE = document.documentElement.dataset.app === "phone";      // set by build_phone.py: no laptop behind the page
+const touch = matchMedia("(pointer:coarse)").matches;
+const $ = id => document.getElementById(id);
+const v = $("v"), MIN = 0.3, PRESETS = [0.5, 0.75, 0.9, 1, 1.1, 1.25];
+const newId = () => Math.random().toString(36).slice(2, 10);
+const round = t => Math.round(t * 10) / 10;
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+let file = null, fileUrl = "", key = "", ready = false;
+let poses = [], review = null;          // review = AI or pasted suggestions waiting for a yes
+let activeId = null, editId = null, openStart = null, job = null;
+
+/* ---------- time text ---------- */
+function clock(t) {
+  t = Math.max(0, Math.round((t || 0) * 10) / 10);
+  const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = (t % 60).toFixed(1).padStart(4, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
+}
+function parseClock(text) {
+  const p = String(text).trim().replace(",", ".").split(":");
+  if (p.length > 3 || !p.every((x, i) => i === p.length - 1 ? /^\d+(\.\d*)?$/.test(x) : /^\d+$/.test(x))) return NaN;
+  return p.reduce((sum, x) => sum * 60 + Number(x), 0);
+}
+
+/* ---------- saving ---------- */
+function save() {
+  if (!key) return;
+  try { localStorage.setItem(key, JSON.stringify({ name: file.name, poses, review })); }
+  catch { toast("Could not save your poses in this browser. Use “Save copy” to keep them."); }
+}
+const validList = (list, extra) => (Array.isArray(list) ? list : []).filter(p =>
+  p && typeof p.name === "string" && Number.isFinite(p.start) && Number.isFinite(p.end)).map(p => {
+    const start = clamp(p.start, 0, Math.max(0, v.duration - MIN));
+    const o = { id: newId(), name: p.name, start, end: clamp(p.end, start + MIN, v.duration) };
+    return extra ? { ...o, on: p.on !== false, why: String(p.why || "") } : o;
+  });
+
+/* ---------- opening a video ---------- */
+function openFile(f) {
+  if (!f) return;
+  if (job) return toast("Wait for the AI suggestions, or cancel them, before opening another video.");
+  file = f; ready = false; key = "";
+  poses = []; review = null; activeId = editId = openStart = zoom = null;
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl = URL.createObjectURL(f);
+  v.src = fileUrl;
+  $("fileName").textContent = f.name;
+  renderAll();
+}
+v.addEventListener("loadedmetadata", () => {
+  if (!Number.isFinite(v.duration) || !v.duration) return openFailed();
+  ready = true;
+  key = `poseloop:${file.name}:${file.size}`;
+  if (!localStorage.getItem(key)) {   // Android may give the same video another name, so look for one of exactly this size
+    const k = Object.keys(localStorage).find(k => k.startsWith("poseloop:") && k.endsWith(":" + file.size));
+    if (k) key = k;
+  }
+  let twins = 0;
+  try {
+    const d = JSON.parse(localStorage.getItem(key) || "null");
+    if (d) { const all = validList(d.poses); poses = noTwins(all); twins = all.length - poses.length; review = d.review ? validList(d.review, true) : null; }
+  } catch { /* unreadable save: start empty */ }
+  $("empty").hidden = true; document.body.classList.add("ready");
+  setSpeed(speed);
+  renderAll();
+  if (twins) save();
+  if (poses.length) toast(`Your ${poses.length} saved poses are back.` + (twins ? ` Removed ${twins} that were in the list twice.` : ""));
+  if (!v.videoWidth) toast("Only the sound of this video can be played by this browser.");
+});
+v.addEventListener("error", () => { if (v.getAttribute("src")) openFailed(); });
+function openFailed() {
+  ready = false; key = ""; document.body.classList.remove("ready");
+  $("empty").hidden = false;
+  $("emptyMsg").textContent = "This browser cannot play that file. Try it in Chrome or Edge, or convert it to MP4 (H.264) first.";
+  renderAll();
+}
+
+/* ---------- playing and looping ---------- */
+const items = () => review || poses;
+const active = () => items().find(p => p.id === activeId) || null;
+function start() { v.play().catch(() => {}); }
+function loopPose(p) {
+  if (!p || !ready) return;
+  openStart = null;
+  activeId = p.id;
+  v.currentTime = p.start;
+  start(); renderState(); reveal();
+  const li = document.querySelector("li.pose.on"), box = $("list");      // scroll the list only, never the page
+  if (li) {
+    const a = li.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (a.top < b.top) box.scrollTop -= b.top - a.top;
+    else if (a.bottom > b.bottom) box.scrollTop += a.bottom - b.bottom;
+  }
+}
+function stop() {
+  v.pause();
+  const p = active();
+  activeId = null;
+  if (p) v.currentTime = p.start;
+  renderState();
+}
+function step(d) {
+  const list = items(), i = list.findIndex(p => p.id === activeId);
+  if (i >= 0) return loopPose(list[i + d]);
+  // Nothing selected: go to the pose nearest the playhead in that direction.
+  const byTime = [...list].sort((a, b) => a.start - b.start), t = v.currentTime;
+  loopPose(d > 0 ? byTime.find(p => p.end > t) || byTime[0] : byTime.filter(p => p.start <= t).pop() || byTime[0]);
+}
+function toggle() { if (!ready) return; v.paused ? start() : v.pause(); }
+function goTo(t) {            // a free jump: leaving the pose ends its loop
+  if (!ready) return;
+  t = clamp(t, 0, v.duration);
+  const p = active();
+  if (p && (t < p.start || t >= p.end)) activeId = null;
+  v.currentTime = t; renderState();
+}
+function skip(d) {            // arrow keys stay inside the pose being looped
+  if (!ready) return;
+  const p = active();
+  v.currentTime = p ? clamp(v.currentTime + d, p.start, p.end - 0.1) : clamp(v.currentTime + d, 0, v.duration);
+}
+function keepLoop() {
+  const p = active();
+  if (p && !v.paused && !v.seeking && (v.currentTime >= p.end - 0.02 || v.currentTime < p.start - 0.3)) v.currentTime = p.start;
+}
+v.addEventListener("timeupdate", keepLoop);       // still loops when the tab is in the background
+v.addEventListener("ended", () => { const p = active(); if (p) { v.currentTime = p.start; start(); } });
+v.addEventListener("play", renderState);
+v.addEventListener("pause", renderState);
+const sideways = matchMedia("(orientation:landscape) and (max-height:500px)");
+let idleTimer;
+function wake() {                     // show the controls, and hide them again after a few seconds of playing
+  $("player").classList.remove("idle"); clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => { if (!v.paused && sideways.matches) $("player").classList.add("idle"); }, 4000);
+}
+v.addEventListener("click", () => {
+  if (sideways.matches && $("player").classList.contains("idle")) return wake();      // the first tap only brings the controls back
+  toggle(); wake();
+});
+for (const type of ["play", "pause"]) v.addEventListener(type, wake);
+$("deck").addEventListener("pointerdown", wake);
+$("deck").addEventListener("scroll", wake, true);
+document.addEventListener("keydown", wake);
+$("more").onclick = () => { const on = $("player").classList.toggle("more"); $("more").setAttribute("aria-expanded", on); $("more").textContent = on ? "Less" : "More"; };
+
+let speed = clamp(Number(localStorage.getItem("poseloop-speed")) || 1, 0.25, 3);
+function setSpeed(s) {
+  if (!Number.isFinite(s) || s <= 0) s = speed;
+  speed = clamp(Math.round(s * 100) / 100, 0.25, 3);
+  v.defaultPlaybackRate = v.playbackRate = speed;
+  try { localStorage.setItem("poseloop-speed", speed); } catch { }
+  $("speed").value = speed;
+  [...$("speeds").children].forEach((b, i) => {
+    b.classList.toggle("sel", PRESETS[i] === speed); b.setAttribute("aria-pressed", PRESETS[i] === speed);
+  });
+}
+PRESETS.forEach(s => {
+  const b = document.createElement("button");
+  b.textContent = s + "×"; b.title = `Speed ${s}×`; b.onclick = () => setSpeed(s);
+  $("speeds").append(b);
+});
+$("speed").onchange = e => setSpeed(parseFloat(e.target.value));
+
+/* ---------- marking ---------- */
+const same = (a, b) => a.name === b.name && a.start === b.start && a.end === b.end;
+const noTwins = list => list.filter((p, i) => list.findIndex(q => same(p, q)) === i);
+function insert(p) {          // keeps time order, unless the list was put in an order of your own
+  const sorted = poses.every((q, i) => !i || poses[i - 1].start <= q.start);
+  const at = sorted ? poses.findIndex(q => q.start > p.start) : -1;
+  at < 0 ? poses.push(p) : poses.splice(at, 0, p);
+}
+function closeOpen() {
+  if (openStart === null) return false;
+  const end = round(v.currentTime);
+  if (end - openStart < MIN) { toast("The end must come after the start."); return false; }
+  let n = poses.length + 1;
+  while (poses.some(p => p.name === "Pose " + n)) n++;
+  insert({ id: newId(), name: "Pose " + n, start: openStart, end });
+  openStart = null; save();
+  return true;
+}
+function markStart() {
+  if (!ready || review) return;
+  if (openStart !== null && !closeOpen()) return;   // one press ends a pose and starts the next
+  activeId = null;
+  openStart = round(v.currentTime);
+  renderAll();
+}
+function markEnd() { if (ready && !review && closeOpen()) renderAll(); }
+
+/* ---------- editing ---------- */
+function setTime(p, which, t) {
+  t = round(t);
+  if (!Number.isFinite(t)) toast("Write times like 1:05.5");
+  else if (which === "start" ? t < 0 || t > p.end - MIN : t < p.start + MIN || t > v.duration + 0.1)
+    toast(which === "start" ? "The start must come before the end." : "The end must come after the start and inside the video.");
+  else { p[which] = Math.min(t, v.duration); save(); }
+  refresh(p);
+}
+function remove(p) {
+  const list = items(), i = list.indexOf(p);
+  if (i < 0) return;
+  list.splice(i, 1);
+  if (activeId === p.id) stop();
+  if (editId === p.id) editId = null;
+  save(); renderAll();
+  toast(`Deleted “${p.name}”.`, "Undo", () => {
+    if (items() !== list) return;
+    list.splice(Math.min(i, list.length), 0, p); save(); renderAll();
+  });
+}
+function move(p, to) {
+  const list = items(), i = list.indexOf(p);
+  if (i < 0 || to < 0 || to >= list.length || to === i) return;
+  list.splice(i, 1); list.splice(to, 0, p);
+  save(); renderAll();
+}
+
+/* ---------- drawing ---------- */
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(text, fn, title) { const b = el("button", "", text); b.type = "button"; b.onclick = fn; if (title) { b.title = title; b.setAttribute("aria-label", title); } return b; }
+const span = p => `${clock(p.start)} – ${clock(p.end)}`;
+
+const BAR = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg'><rect width='100%' height='100%' rx='2.5' fill='#ffd21f'/></svg>");
+function row(p, i) {
+  const li = el("li", "pose"); li.dataset.id = p.id;
+  const bar = el("img", "nowbar"); bar.alt = ""; bar.draggable = false; bar.src = BAR; li.append(bar);
+  const r = el("div", "row");
+  if (review) {
+    const c = el("input"); c.type = "checkbox"; c.checked = p.on; c.setAttribute("aria-label", "Add " + p.name);
+    c.onchange = () => { p.on = c.checked; save(); renderState(); };
+    r.append(c);
+  } else {
+    const g = el("span", "grip", "⠿"); g.title = "Drag to reorder"; g.draggable = true;
+    g.ondragstart = e => { e.dataTransfer.setData("text/pose", p.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(li, 10, 10); };
+    r.append(g);
+    li.ondragover = e => { if (e.dataTransfer.types.includes("text/pose")) { e.preventDefault(); li.classList.add("over"); } };
+    li.ondragleave = () => li.classList.remove("over");
+    li.ondrop = e => {
+      const id = e.dataTransfer.getData("text/pose"); if (!id) return;
+      e.preventDefault(); e.stopPropagation(); li.classList.remove("over");
+      const from = poses.findIndex(q => q.id === id), to = poses.indexOf(p);
+      if (from >= 0) move(poses[from], from < to ? to - 1 : to);
+    };
+  }
+  const b = el("button", "play"); b.type = "button"; b.title = "Loop this pose"; b.onclick = () => loopPose(p);
+  b.append(el("span", "no", i + 1), el("span", "nm", p.name), el("span", "tm", span(p)));
+  if (p.why) b.append(el("span", "why", p.why));
+  r.append(b, btn(editId === p.id ? "Close" : "Edit", () => { editId = editId === p.id ? null : p.id; renderList(); if (editId && !touch) document.querySelector(".edit input").select(); }));
+  li.append(r);
+  if (editId === p.id) li.append(editor(p, i));
+  return li;
+}
+function editor(p, i) {
+  const box = el("div", "edit");
+  const l = el("label", "", "Name"), n = el("input"); n.value = p.name; n.dataset.f = "name"; n.maxLength = 120;
+  n.oninput = () => { if (n.value.trim()) { p.name = n.value.trim(); save(); refresh(p, n); } };
+  n.onkeydown = e => { if (e.key === "Enter") { editId = null; renderList(); } };
+  l.append(n); box.append(l);
+  for (const which of ["start", "end"]) {
+    const t = el("div", "time"), tl = el("label", "", which === "start" ? "Start" : "End"), ti = el("input");
+    ti.value = clock(p[which]); ti.dataset.f = which;
+    ti.onchange = () => setTime(p, which, parseClock(ti.value));
+    ti.onkeydown = e => { if (e.key === "Enter") ti.blur(); };
+    tl.append(ti);
+    t.append(tl, btn("−0.5", () => setTime(p, which, p[which] - 0.5), `Move ${which} back half a second`),
+      btn("+0.5", () => setTime(p, which, p[which] + 0.5), `Move ${which} forward half a second`),
+      btn("Use now", () => setTime(p, which, v.currentTime), `Set ${which} to the current moment`));
+    box.append(t);
+  }
+  const a = el("div", "acts"), up = btn("Move up", () => move(p, i - 1)), dn = btn("Move down", () => move(p, i + 1));
+  up.disabled = i === 0; dn.disabled = i === items().length - 1;
+  a.append(up, dn, btn("Delete", () => remove(p)));
+  box.append(a);
+  return box;
+}
+function refresh(p, typing) {     // update one row in place, so a click that ends an edit is not lost
+  const li = document.querySelector(`li[data-id="${p.id}"]`);
+  if (li) {
+    li.querySelector(".nm").textContent = p.name; li.querySelector(".tm").textContent = span(p);
+    li.querySelectorAll("[data-f]").forEach(x => { if (x !== typing) x.value = x.dataset.f === "name" ? p.name : clock(p[x.dataset.f]); });
+  }
+  renderLane(); renderState();
+}
+function renderList() {
+  $("list").replaceChildren(...items().map(row));
+  $("listTitle").textContent = review ? "Check the suggestions" : "Poses";
+  $("aiBtn").hidden = !!review || PHONE; $("footPoses").hidden = !!review; $("footReview").hidden = !review;
+  const h = $("hint");
+  if (review) h.textContent = "Click one to watch it loop. Fix names and times with Edit, and untick what you don’t want.";
+  else if (!ready) h.textContent = "Open a video, then mark its poses here.";
+  else if (!poses.length && touch) h.textContent = "Press Load copy to bring in poses made on your laptop. To mark your own, press Mark start when each pose begins.";
+  else if (!poses.length) {
+    h.replaceChildren("Play the video and press ", el("kbd", "", "S"), " when each pose starts. Every press also ends the pose before it. Press ", el("kbd", "", "E"), " to end the last one.");
+  }
+  h.hidden = !review && ready && poses.length > 0;
+  renderState();
+}
+function renderLane() {
+  const lane = $("lane"); lane.replaceChildren();
+  if (!ready) return;
+  items().forEach((p, i) => {
+    const b = btn("", () => loopPose(p), `${p.name}, ${span(p)}`);
+    b.append(el("b", "", i + 1), el("span", "", p.name));
+    b.dataset.id = p.id; b.className = review ? "sug" : ""; b.tabIndex = -1;
+    b.style.left = 100 * p.start / v.duration + "%"; b.style.width = `calc(${100 * (p.end - p.start) / v.duration}% - 1px)`;
+    lane.append(b);
+  });
+  if (openStart !== null) { const o = el("div", "open"); o.id = "openBlock"; o.style.left = 100 * openStart / v.duration + "%"; lane.append(o); }
+  fitLane();
+}
+/* A crowded timeline gets wider than the player and scrolls, so every pose has a readable tile. */
+let zoom = null;              // null: decide by itself, true or false: chosen with the button
+let holdFollow = 0, lastT = -1;
+function fitLane() {
+  const tape = $("tape"), w = tape.clientWidth, d = ready ? v.duration : 0;
+  const len = items().map(p => p.end - p.start).sort((a, b) => a - b);
+  const small = len.filter(x => w * x / d < 24).length;
+  const crowded = d > 0 && w > 0 && small >= 3 && small > len.length / 4;
+  const big = d > 0 && len.length > 0 && (zoom ?? crowded), was = tape.classList.contains("big");
+  tape.classList.toggle("big", big);
+  // Wide enough for the shorter poses (the shortest tenth is ignored, it may be a slip of the key).
+  const px = big ? clamp(d * 88 / len[Math.floor(len.length / 10)], w, 40000) : 0;
+  $("strip").style.width = big ? px + "px" : "";
+  $("zoom").hidden = !(crowded || zoom !== null) || !len.length;
+  $("zoom").textContent = big ? "Whole timeline" : "Bigger tiles";
+  const bs = [...$("lane").querySelectorAll("button")].map(b => [b, b.offsetWidth]);
+  for (const [b, bw] of bs) b.style.fontSize = !big && bw < 8 * b.firstChild.textContent.length + 2 ? "0" : "";   // hide a number that does not fit
+  if (big && !was) reveal(false);
+}
+function reveal(smooth = true) {      // bring the looping pose, or else the playhead, to the middle
+  const tape = $("tape");
+  if (!tape.classList.contains("big")) return;
+  const k = $("strip").offsetWidth / v.duration, p = active(), w = tape.clientWidth;
+  const mid = p && (p.end - p.start) * k < w ? (p.start + p.end) / 2 : (p ? p.start : v.currentTime) + w * 0.4 / k;
+  holdFollow = performance.now() + 700;
+  tape.scrollTo({ left: mid * k - w / 2, behavior: smooth && !matchMedia("(prefers-reduced-motion:reduce)").matches ? "smooth" : "instant" });
+}
+function follow(t) {                  // keep the playhead in view while it moves, unless the user is looking elsewhere
+  if (t === lastT) return;
+  lastT = t;
+  const tape = $("tape");
+  if (performance.now() < holdFollow || !tape.classList.contains("big") || $("track").matches(":active")) return;
+  const x = $("strip").offsetWidth * t / v.duration - tape.scrollLeft, w = tape.clientWidth;
+  if (x < 0 || x > w - 12) tape.scrollLeft += x - w * 0.2;
+}
+$("zoom").onclick = () => { zoom = !$("tape").classList.contains("big"); fitLane(); };
+$("tape").addEventListener("wheel", e => {
+  const tape = $("tape");
+  if (!tape.classList.contains("big") || e.ctrlKey) return;
+  holdFollow = performance.now() + 6000;
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); tape.scrollLeft += e.deltaMode ? e.deltaY * 40 : e.deltaY; }
+}, { passive: false });
+for (const type of ["pointerdown", "pointermove", "touchmove"]) $("tape").addEventListener(type, e => {   // dragging the scroll bar, or a finger
+  if (type === "touchmove" || (e.target === $("tape") && e.buttons)) holdFollow = performance.now() + 6000;
+}, { passive: true });
+new ResizeObserver(fitLane).observe($("tape"));
+let nowId = null;
+function showNow(t, d) {              // frame the pose that is playing: the looping one, or the one at the playhead
+  const p = active() || (d ? items().reduce((a, q) => t >= q.start && t < q.end && (!a || q.start > a.start) ? q : a, null) : null);
+  const ring = $("ring"); ring.hidden = !p;
+  if (p) { ring.style.left = 100 * p.start / d + "%"; ring.style.width = `calc(${100 * (p.end - p.start) / d}% - 1px)`; }
+  const id = p ? p.id : null, li = id && document.querySelector(`li.pose[data-id="${id}"]`);
+  if (id === nowId && (!li || li.classList.contains("now"))) return;
+  nowId = id;
+  document.querySelectorAll("li.pose.now").forEach(e => e.classList.remove("now"));
+  if (li) li.classList.add("now");
+}
+function renderState() {
+  const list = items(), p = active(), i = list.indexOf(p);
+  document.querySelectorAll("li.pose, #lane button").forEach(e => e.classList.toggle("on", e.dataset.id === activeId));
+  $("nowName").textContent = p ? p.name : openStart !== null ? "Marking a pose" : "Whole video";
+  $("nowInfo").textContent = p ? `${i + 1} of ${list.length}, looping` : openStart !== null ? `started at ${clock(openStart)}` : "";
+  $("play").textContent = v.paused ? "Play" : "Pause";
+  $("play").disabled = $("stop").disabled = !ready;
+  $("prev").disabled = !ready || !list.length || i === 0;
+  $("next").disabled = !ready || !list.length || (i >= 0 && i === list.length - 1);
+  $("markStart").disabled = !ready || !!review;
+  $("markStart").textContent = openStart !== null ? "Mark next start" : "Mark start";
+  $("markEnd").disabled = !ready || openStart === null;
+  $("markStart").classList.toggle("sel", openStart !== null);
+  $("aiBtn").disabled = !ready || !!job;
+  for (const id of ["sortBtn", "exportBtn"]) $(id).disabled = !poses.length;
+  for (const id of ["pasteBtn", "importBtn"]) $(id).disabled = !ready;
+  if (review) { const n = review.filter(q => q.on).length; $("acceptBtn").textContent = `Add ${n} ${n === 1 ? "pose" : "poses"}`; $("acceptBtn").disabled = !n; }
+}
+function renderAll() { renderList(); renderLane(); }
+
+(function frame() {
+  keepLoop();
+  const d = ready ? v.duration : 0, t = ready ? v.currentTime : 0, pct = d ? 100 * t / d + "%" : "0%";
+  $("head").style.left = $("done").style.width = pct;
+  const text = clock(t);
+  if ($("counter").dataset.t !== text + d) {
+    $("counter").dataset.t = text + d;
+    $("counter").replaceChildren(text + " ", el("small", "", "/ " + clock(d)));
+    const tr = $("track"); tr.setAttribute("aria-valuemax", d); tr.setAttribute("aria-valuenow", round(t)); tr.setAttribute("aria-valuetext", text);
+  }
+  if (d) follow(t);
+  showNow(t, d);
+  const o = $("openBlock"); if (o) o.style.width = 100 * Math.max(0, t - openStart) / d + "%";
+  requestAnimationFrame(frame);
+})();
+
+let toastTimer;
+function toast(text, action, fn) {
+  const t = $("toast"), b = t.querySelector("button");
+  t.querySelector("span").textContent = text;
+  b.hidden = !action; b.textContent = action || ""; b.onclick = () => { t.hidden = true; fn(); };
+  t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, action ? 8000 : 5000);
+}
+
+/* ---------- suggestions: review, paste, AI ---------- */
+function startReview(list) {
+  v.pause(); activeId = editId = openStart = null;
+  review = validList(list, true); save(); renderAll();
+}
+function endReview() { v.pause(); activeId = editId = null; review = null; save(); renderAll(); }
+$("acceptBtn").onclick = () => {
+  const ticked = review.filter(p => p.on), add = noTwins(ticked).filter(p => !poses.some(q => same(p, q))).map(({ id, name, start, end }) => ({ id, name, start, end }));
+  const had = ticked.length - add.length;
+  add.forEach(insert); endReview();
+  toast((add.length || !had ? `Added ${add.length} ${add.length === 1 ? "pose" : "poses"}.` : "Nothing added.") + (had ? ` ${had} already in your list.` : ""));
+};
+$("discardBtn").onclick = () => {
+  const old = review; endReview();
+  toast("Suggestions discarded.", "Undo", () => { if (!review && ready) { review = old; save(); renderAll(); } });
+};
+$("tickBtn").onclick = () => { const on = !review.every(p => p.on); review.forEach(p => p.on = on); save(); renderList(); };
+
+function parseList(text) {
+  const T = "\\d+(?::\\d{1,2}){1,2}(?:[.,]\\d+)?";
+  const re = new RegExp(`^\\D{0,3}?[\\[(]?(${T})[\\])]?(?:\\s*(?:-->|-|–|—|to)\\s*[\\[(]?(${T})[\\])]?)?[\\s\\-–—:|.)]*(.*)$`);
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = line.trim().replace(/^\d+[.)]\s+/, "").match(re);
+    if (m) out.push({ start: parseClock(m[1]), end: m[2] ? parseClock(m[2]) : null, name: m[3].trim() || "Pose " + (out.length + 1) });
+  }
+  out.sort((a, b) => a.start - b.start);
+  out.forEach((p, i) => { if (p.end === null) p.end = out[i + 1] ? out[i + 1].start : v.duration; });
+  return out.filter(p => p.start < v.duration && p.end > p.start);
+}
+$("pasteBtn").onclick = () => { $("pasteErr").textContent = ""; $("pasteDlg").showModal(); };
+$("pasteGo").onclick = () => {
+  const list = parseList($("pasteText").value);
+  if (!list.length) return $("pasteErr").textContent = "No times inside this video were found. Start each line with a time, such as 0:45.";
+  $("pasteDlg").close(); $("pasteText").value = ""; startReview(list);
+};
+
+const post = { method: "POST", headers: { "X-Pose-Loop": "1" } };
+$("aiBtn").onclick = async () => {
+  const e = $("aiErr"); e.textContent = "Checking that Claude is ready…";
+  $("aiGo").disabled = true; $("aiDlg").showModal();
+  let c = null;
+  try { c = await (await fetch("/api/capabilities")).json(); } catch { }
+  if (!c) e.textContent = "AI suggestions need the app to be started with “Pose Loop.bat”.";
+  else if (!c.claude || !c.ffmpeg) e.textContent = `AI suggestions need ${[!c.claude && "Claude Code", !c.ffmpeg && "ffmpeg"].filter(Boolean).join(" and ")} on this laptop.`;
+  else if (!c.signed_in) e.textContent = "Claude Code is not signed in. Open PowerShell, run “claude auth login”, then open this box again.";
+  else { e.textContent = ""; $("aiGo").disabled = false; }
+  if (c && !c.speech) { $("oSpeech").checked = false; $("oSpeech").disabled = true; }
+};
+function showJob(text) { $("job").hidden = text === null; if (text !== null && $("jobMsg").textContent !== text) $("jobMsg").textContent = text; }
+function endJob(message) { job = null; showJob(null); renderState(); if (message) toast(message); }
+$("aiGo").onclick = async () => {
+  if (!$("oSpeech").checked && !$("oPics").checked) return $("aiErr").textContent = "Choose spoken instructions, stills, or both.";
+  $("aiGo").disabled = true;
+  let d;
+  try {
+    const r = await fetch("/api/start", { ...post, body: JSON.stringify({ speech: $("oSpeech").checked, pictures: $("oPics").checked, lang: $("oLang").value, script: $("oScript").value, size: file.size }) });
+    d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+  } catch (e) {
+    $("aiGo").disabled = false;
+    return $("aiErr").textContent = e instanceof TypeError ? "The app’s window seems to be closed. Start it again with “Pose Loop.bat”." : e.message;
+  }
+  $("aiGo").disabled = false; $("aiDlg").close();
+  const me = job = { id: d.id };
+  showJob("Reading the video"); renderState();
+  fetch("/api/video?id=" + d.id, { ...post, body: file }).catch(() => { });
+  let misses = 0;
+  while (job === me) {
+    await new Promise(r => setTimeout(r, 1000));
+    if (job !== me) return;
+    let s;
+    try { const r = await fetch("/api/job?id=" + d.id); s = await r.json(); if (!r.ok) return endJob(s.error); misses = 0; }
+    catch { if (++misses > 4) return endJob("Lost contact with the app. Start it again and retry."); continue; }
+    if (job !== me) return;
+    if (s.state === "failed") return endJob(s.error);
+    if (s.state === "cancelled") return endJob("Cancelled.");
+    if (s.state !== "done") { showJob(s.message); continue; }
+    endJob();
+    if (!s.poses.length) return toast(["No poses were found in this video.", ...s.notes].join(" "));
+    if (review) return toast("Suggestions arrived, but another list is being checked. Finish that one and try again.");
+    startReview(s.poses.map(p => ({ ...p, on: p.confidence !== "low", why: (p.confidence === "low" ? "Not sure: " : "") + p.reason })));
+    toast([`${s.poses.length} poses suggested. Check them before adding.`, ...s.notes].join(" "));
+  }
+};
+$("jobCancel").onclick = () => { const id = job?.id; endJob("Cancelled."); if (id) fetch("/api/cancel?id=" + id, post).catch(() => { }); };
+
+/* ---------- copies ---------- */
+$("exportBtn").onclick = () => {
+  const a = el("a"), url = URL.createObjectURL(new Blob([JSON.stringify({ app: "pose-loop", video: file.name, poses: poses.map(({ name, start, end }) => ({ name, start, end })) }, null, 2)], { type: "application/json" }));
+  a.href = url; a.download = file.name.replace(/\.[^.]+$/, "") + " - poses.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  let list = [], d = null;
+  try { d = JSON.parse(await f.text()); list = validList(d.poses, d.review); } catch { }
+  if (!list.length) return toast("That file has no saved poses in it.");
+  if (d.review) {           // suggestions made by Claude in a chat: check them like any others
+    if (review) return toast("Finish checking the current suggestions first.");
+    startReview(list);
+    return toast(`${list.length} poses suggested. Check them before adding.`);
+  }
+  const old = poses; stop(); poses = list; editId = null; save(); renderAll();
+  toast(`Loaded ${list.length} poses.`, old.length ? "Undo" : "", () => { poses = old; save(); renderAll(); });
+};
+$("sortBtn").onclick = () => { poses.sort((a, b) => a.start - b.start); save(); renderAll(); };
+
+/* ---------- buttons, mouse, keys ---------- */
+$("openBtn").onclick = $("openBtn2").onclick = () => $("file").click();
+$("file").onchange = e => { openFile(e.target.files[0]); e.target.value = ""; };
+$("play").onclick = toggle; $("stop").onclick = stop; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
+$("markStart").onclick = markStart; $("markEnd").onclick = markEnd;
+const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $("player").requestFullscreen().then(() => {
+  if (touch && v.videoWidth > v.videoHeight) screen.orientation?.lock?.("landscape").catch(() => { });      // turn the phone's screen for a wide video
+}).catch(() => toast("Full screen is not available here."));
+$("fs").onclick = fullscreen;
+document.addEventListener("fullscreenchange", () => $("fs").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen");
+
+const at = e => { const r = $("track").getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * v.duration; };
+$("track").onpointerup = () => $("track").blur();      // else the next key press draws a focus ring around the whole bar
+$("track").onpointerdown = e => { if (!ready) return; $("track").setPointerCapture(e.pointerId); goTo(at(e)); };
+$("track").onpointermove = e => { if (ready && $("track").hasPointerCapture(e.pointerId)) goTo(at(e)); };
+
+const isFile = e => e.dataTransfer?.types.includes("Files");
+addEventListener("dragover", e => { if (isFile(e)) { e.preventDefault(); document.body.classList.add("dropping"); } });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dropping"); });
+addEventListener("drop", e => { if (isFile(e)) { e.preventDefault(); document.body.classList.remove("dropping"); openFile(e.dataTransfer.files[0]); } });
+
+// After a mouse click, let go of the button so that Space means play/pause again.
+document.addEventListener("click", e => { if (e.detail) e.target.closest("button")?.blur(); });
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  if (e.target.matches("input:not([type=checkbox]),textarea,select")) return;
+  const k = e.key.toLowerCase();
+  if (k === " " && e.target.matches("button,input")) return;
+  const run = { " ": toggle, n: () => !$("next").disabled && step(1), p: () => !$("prev").disabled && step(-1), x: stop, s: markStart, e: markEnd,
+    f: fullscreen, arrowleft: () => skip(-5), arrowright: () => skip(5), "[": () => setSpeed(speed - 0.05), "]": () => setSpeed(speed + 0.05) }[k];
+  if (!run || (e.repeat && !k.startsWith("arrow"))) return;
+  e.preventDefault(); if (ready) run();
+});
+if (touch) $("importFile").removeAttribute("accept");      // some Android file lists grey out .json files
+setSpeed(speed); renderAll();
+</script>
+</body>
+</html>
