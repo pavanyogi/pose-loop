@@ -103,6 +103,7 @@ li.pose.now img.nowbar{display:block}
 #speeds button{padding:6px 8px;font-family:var(--num)}
 #speed{width:68px;background:transparent;border-color:var(--deck-line);font-family:var(--num);color:var(--deck-ink)}
 #controls label{color:#aebdb7}
+#auto .short{display:none}
 #fs{margin-left:auto}
 #more{display:none}
 #player:fullscreen #nowName{font-size:40px}
@@ -185,8 +186,8 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   #controls #moves button{flex:1 1 auto;min-width:0;min-height:46px;padding:6px 2px}
   #controls #speeds button{flex:1;min-width:0;min-height:40px;padding:6px 0}
   #fs{margin:0}
-  #fs,#more,#zoom{flex:1;min-height:42px}
-  #more{display:block;order:1}
+  #fs,#auto,#more,#zoom{flex:1 1 auto;min-height:42px}
+  #auto,#more{display:block;order:1}
   #custom,#marking,#zoom{order:2}
   #marking button{min-height:42px}
   #player:not(.more) #custom,#player:not(.more) #marking,#player:not(.more) #zoom{display:none}
@@ -213,8 +214,10 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   #controls{padding:2px 12px 8px;flex-wrap:nowrap;gap:8px}
   #controls button{min-height:42px;padding:6px 6px}
   #speeds button{padding:6px 5px}
-  #custom,#marking,#zoom,#stop{display:none!important}
+  #custom,#marking,#zoom,#stop,#auto .long{display:none!important}
+  #auto .short{display:inline}
 }
+@media(orientation:landscape) and (max-height:500px) and (max-width:720px){#controls{gap:6px}#controls>div{gap:4px}#controls #play{min-width:58px}#controls #speeds button{padding:6px 3px}}
 @media(prefers-reduced-motion:reduce){#deck{transition:none!important}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -268,6 +271,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
         <button id="loop" title="Repeat the pose, on or off (L)" aria-pressed="false">Loop</button>
         <button id="stop" title="Stop and go back to the start of the pose (X)">Stop</button>
       </div>
+      <button id="auto" title="Pause at the end of every pose, on or off (A)" aria-label="Auto pause" aria-pressed="false"><span class="long">Auto pause</span><span class="short">AP</span></button>
       <div id="speeds"></div>
       <div id="custom"><label for="speed">Custom speed</label><input id="speed" type="number" min="0.25" max="3" step="0.05" value="1"></div>
       <div id="marking">
@@ -508,6 +512,14 @@ const items = () => review || poses;
 const active = () => items().find(p => p.id === activeId) || null;
 const poseAt = t => items().reduce((a, q) => t >= q.start && t < q.end && (!a || q.start > a.start) ? q : a, null);
 let loop = true;                      // on: a chosen pose repeats. Off: the video plays on, and the selection moves along with it
+let autoPause = localStorage.getItem("poseloop-autopause") === "1", rest = null;      // rest: the pose whose end we are paused at
+function toggleAuto() {
+  autoPause = !autoPause; rest = null;
+  try { localStorage.setItem("poseloop-autopause", autoPause ? "1" : "0"); } catch { }
+  renderState();
+}
+function pauseAtEnd(p) { rest = p.id; v.pause(); renderState(); }
+v.addEventListener("seeking", () => { rest = null; });
 function toggleLoop() {               // the button is lit only while a pose really repeats
   if (!usable()) return;
   if (loop && active()) loop = false;
@@ -516,7 +528,7 @@ function toggleLoop() {               // the button is lit only while a pose rea
     if (openStart !== null) toast("Press Mark end first, then Loop.");
     else {
       const p = active() || poseAt(now());
-      if (p) activeId = p.id; else toast("There is no pose at this moment. The next pose you choose will loop.");
+      if (p) activeId = p.id; else toast(autoPause ? "There is no pose at this moment. Choose a pose, then press Loop." : "There is no pose at this moment. The next pose you choose will loop.");
     }
   }
   renderState();
@@ -564,20 +576,28 @@ function goTo(t, play) {            // a free jump: leaving the pose ends its lo
 function skip(d) {            // arrow keys stay inside the pose being looped
   if (!usable()) return;
   const p = loop && active();
+  if (!loop) activeId = null;         // a jump out of a pose is not its end
   seekTo(p ? clamp(now() + d, p.start, p.end - 0.1) : clamp(now() + d, 0, len));
 }
 function keepLoop() {
   const p = active();
+  if (autoPause && loop && !p && ready && !v.paused && openStart === null) loop = false;      // nothing repeats: move along with the poses, to know where each one ends
   if (!loop) {
-    if (!ready || drag !== null || v.seeking || openStart !== null || p && v.currentTime >= p.start - 0.3 && v.currentTime < p.end) return;
+    if (!ready || drag !== null || v.seeking || openStart !== null) return;
+    if (autoPause && p && rest !== p.id && !v.paused && v.currentTime >= p.end - 0.03) return pauseAtEnd(p);
+    if (p && rest === p.id && v.paused) return;      // resting: this pose stays chosen, so Next goes to the one after it
+    if (p && v.currentTime >= p.start - 0.3 && v.currentTime < p.end) return;
     const q = poseAt(v.currentTime), id = q ? q.id : null;
-    if (id !== activeId) { activeId = id; renderState(); }
+    if (id !== activeId) { activeId = id; rest = null; renderState(); }
     return;
   }
-  if (p && ready && drag === null && !v.paused && !v.seeking && (v.currentTime >= p.end - 0.02 || v.currentTime < p.start - 0.3)) v.currentTime = p.start;
+  if (p && ready && drag === null && !v.paused && !v.seeking && (v.currentTime >= p.end - 0.02 || v.currentTime < p.start - 0.3)) {
+    if (autoPause && rest !== p.id && v.currentTime >= p.end - 0.02) pauseAtEnd(p);
+    else v.currentTime = p.start;
+  }
 }
 v.addEventListener("timeupdate", keepLoop);       // still loops when the tab is in the background
-v.addEventListener("ended", () => { const p = active(); if (p && loop) { v.currentTime = p.start; start(); } });
+v.addEventListener("ended", () => { const p = active(); if (p && loop && !autoPause) { v.currentTime = p.start; start(); } });
 v.addEventListener("play", renderState);
 v.addEventListener("pause", renderState);
 const sideways = matchMedia("(orientation:landscape) and (max-height:500px)");
@@ -853,6 +873,7 @@ function renderState() {
   $("play").textContent = playing() ? "Pause" : "Play";
   $("play").disabled = $("stop").disabled = !usable();
   $("timeBtn").disabled = !usable();
+  $("auto").classList.toggle("sel", autoPause); $("auto").setAttribute("aria-pressed", autoPause);
   $("loop").disabled = !usable() || !list.length;
   $("loop").classList.toggle("sel", !!p && loop); $("loop").setAttribute("aria-pressed", !!p && loop);
   $("prev").disabled = !usable() || !list.length || i === 0;
@@ -1131,7 +1152,7 @@ $("file").onchange = e => pick(e.target.files[0]);
 $("logBtn").onclick = $("logBtn2").onclick = () => { $("logDlg").showModal(); showLog(); };
 $("logCopy").onclick = () => navigator.clipboard.writeText(log.join("\n")).then(() => { $("logCopy").textContent = "Copied"; setTimeout(() => $("logCopy").textContent = "Copy", 1500); }, () => toast("Take a screenshot instead."));
 $("retryBtn").onclick = () => seekTo(now(), true);
-$("play").onclick = toggle; $("stop").onclick = stop; $("loop").onclick = toggleLoop; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
+$("play").onclick = toggle; $("stop").onclick = stop; $("loop").onclick = toggleLoop; $("auto").onclick = toggleAuto; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
 $("markStart").onclick = markStart; $("markEnd").onclick = markEnd;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $("player").requestFullscreen().then(() => {
   if (touch && v.videoWidth > v.videoHeight) screen.orientation?.lock?.("landscape").catch(() => { });      // turn the phone's screen for a wide video
@@ -1166,7 +1187,7 @@ document.addEventListener("keydown", e => {
   if (e.target.matches("input:not([type=checkbox]),textarea,select")) return;
   const k = e.key.toLowerCase();
   if (k === " " && e.target.matches("button,input")) return;
-  const run = { " ": toggle, n: () => !$("next").disabled && step(1), p: () => !$("prev").disabled && step(-1), x: stop, l: toggleLoop, t: openTime, s: markStart, e: markEnd,
+  const run = { " ": toggle, n: () => !$("next").disabled && step(1), p: () => !$("prev").disabled && step(-1), x: stop, l: toggleLoop, a: toggleAuto, t: openTime, s: markStart, e: markEnd,
     f: fullscreen, arrowleft: () => skip(-5), arrowright: () => skip(5), "[": () => setSpeed(speed - 0.05), "]": () => setSpeed(speed + 0.05) }[k];
   if (!run || (e.repeat && !k.startsWith("arrow"))) return;
   e.preventDefault(); if (usable()) run();
