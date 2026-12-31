@@ -177,6 +177,7 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   #marking button{min-height:42px}
   #player:not(.more) #custom,#player:not(.more) #marking,#player:not(.more) #zoom{display:none}
 }
+@media(orientation:landscape) and (max-height:500px){#empty{justify-content:flex-start;padding:10px 24px;gap:6px}#empty h2{font-size:20px}}
 /* phone held sideways: the video fills the screen and the controls lie over it */
 @media(orientation:landscape) and (max-height:500px){
   body{height:auto}
@@ -207,6 +208,7 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (!file) location.reload(); }, { once: true });      // a new version arrived: use it now, unless a video is open
 navigator.storage?.persist?.();      // ask the browser not to clear saved poses when space is short
 </script>
 </head>
@@ -225,7 +227,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
       <div id="empty">
         <h2 id="emptyTitle">Open a yoga video to begin</h2>
         <p id="emptyMsg">Choose a video file from this device. Your poses are saved and come back when you open the same video again.</p>
-        <button class="primary" id="openBtn2">Open video</button>
+        <div><button class="primary" id="retryBtn" hidden>Try again</button> <button class="primary" id="openBtn2">Open video</button></div>
       </div>
     </div>
     <div id="deck">
@@ -337,17 +339,21 @@ function save() {
 }
 const validList = (list, extra) => (Array.isArray(list) ? list : []).filter(p =>
   p && typeof p.name === "string" && Number.isFinite(p.start) && Number.isFinite(p.end)).map(p => {
-    const start = clamp(p.start, 0, Math.max(0, v.duration - MIN));
-    const o = { id: newId(), name: p.name, start, end: clamp(p.end, start + MIN, v.duration) };
+    const start = clamp(p.start, 0, Math.max(0, len - MIN));
+    const o = { id: newId(), name: p.name, start, end: clamp(p.end, start + MIN, len) };
     return extra ? { ...o, on: p.on !== false, why: String(p.why || "") } : o;
   });
 
 /* ---------- opening a video ---------- */
-let back = null, tries = 0, lastError = 0, retryTimer;      // back: where to go on after the video was interrupted
+// While a video is interrupted, its poses and length stay on screen, and "back" holds where to go on.
+let back = null, len = 0, busy = false, tries = 0, lastError = 0, retryTimer, drag = null;
+const usable = () => ready || !!key && len > 0;
+const now = () => drag !== null ? drag : ready ? v.currentTime : back ? back.t : 0;
+const playing = () => ready ? !v.paused : busy && !!back && back.play;
 function openFile(f) {
   if (!f) return;
   if (job) return toast("Wait for the AI suggestions, or cancel them, before opening another video.");
-  file = f; ready = false; key = "";
+  file = f; ready = busy = false; key = ""; len = 0; drag = null;
   poses = []; review = null; activeId = editId = openStart = zoom = null;
   if (back && back.size !== f.size) back = null;
   tries = 0; clearTimeout(retryTimer);
@@ -359,10 +365,10 @@ function openFile(f) {
 }
 v.addEventListener("loadedmetadata", () => {
   if (!Number.isFinite(v.duration) || !v.duration) return openFailed();
-  ready = true;
+  len = v.duration; ready = true; busy = false; clearTimeout(retryTimer);
   const again = back; back = null;
   if (again) {
-    v.currentTime = Math.min(again.t, v.duration - 0.1);
+    v.currentTime = Math.min(again.t, len - 0.1);
     if (key) {                        // the same opening goes on: the poses are still here
       $("empty").hidden = true; document.body.classList.add("ready");
       setSpeed(speed); renderAll(); if (again.play) start();
@@ -384,32 +390,48 @@ v.addEventListener("loadedmetadata", () => {
   renderAll();
   if (twins) save();
   if (poses.length) toast(`Your ${poses.length} saved poses are back.` + (twins ? ` Removed ${twins} that were in the list twice.` : ""));
+  if (again && again.play) start();
   if (!v.videoWidth) toast("Only the sound of this video can be played by this browser.");
 });
 v.addEventListener("error", () => {
   if (!v.getAttribute("src")) return;
-  if (ready || back && key) recover(); else openFailed();
+  if (usable()) recover(); else openFailed();
 });
 async function recover() {            // phones can interrupt a video that plays well: load it again and go on from the same place
-  const f = file, now = Date.now(), why = v.error ? `${v.error.code} ${v.error.message}`.trim() : "";
+  const f = file, t = Date.now(), why = v.error ? `${v.error.code} ${v.error.message}`.trim() : ready ? "no picture for 6 seconds" : "it did not load";
   if (ready) back = { t: v.currentTime, play: !v.paused, size: f.size };
-  tries = now - lastError > 20000 ? 1 : tries + 1; lastError = now; ready = false;
+  tries = t - lastError > 20000 ? 1 : tries + 1; lastError = t; ready = false; busy = true;
+  clearTimeout(retryTimer); renderState();
   try { await f.slice(0, 1).arrayBuffer(); await f.slice(f.size - 1).arrayBuffer(); }
   catch { if (file === f) openFailed("Your phone or computer stopped sharing this video with the app. Press Open video and choose it again. Your poses are safe."); return; }
-  if (file !== f) return;
-  if (tries > 4) return openFailed(`The video keeps stopping here. Press Open video and choose it again. Your poses are safe. (Detail: ${why || "unknown"})`);
+  if (file !== f || ready) return;
+  if (tries > 4) return openFailed(`It keeps stopping here. Press Try again, or tap another place on the timeline. Your poses are safe. (Detail: ${why})`);
   if (tries > 2) back.t += 1;         // the same spot failed twice: step over it
   const reload = () => {
-    if (file !== f || ready) return;
+    if (file !== f || ready || !busy) return;
     if (document.hidden) return document.addEventListener("visibilitychange", reload, { once: true });
-    URL.revokeObjectURL(fileUrl); fileUrl = URL.createObjectURL(f); v.src = fileUrl;
+    URL.revokeObjectURL(fileUrl); fileUrl = URL.createObjectURL(f); v.src = fileUrl; v.load();
+    retryTimer = setTimeout(recover, 10000);      // nothing came: try once more
   };
   retryTimer = setTimeout(reload, 250 * tries);
 }
+function seekTo(t, play) {            // also brings back a video that stopped
+  if (ready) { v.currentTime = t; if (play) start(); return; }
+  back = { t, play: play || !!back && back.play, size: file.size };
+  if (!busy) { tries = 0; lastError = 0; recover(); }
+  renderState();
+}
+let still = 0, stillAt = -1;            // a phone's player can freeze without reporting an error
+setInterval(() => {
+  const t = v.currentTime;
+  still = ready && !v.paused && !v.ended && !document.hidden && drag === null && t === stillAt ? still + 1 : 0;
+  stillAt = t;
+  if (still >= 6) { still = 0; recover(); }
+}, 1000);
 function openFailed(message) {        // the key is kept, so changes to the poses are still saved
-  ready = false; document.body.classList.remove("ready");
+  ready = busy = false; clearTimeout(retryTimer); if (!key) document.body.classList.remove("ready");
   $("empty").hidden = false;
-  activeId = null; v.pause();
+  activeId = null; v.pause(); $("retryBtn").hidden = !key;
   $("emptyTitle").textContent = key ? "The video stopped" : "This video did not open";
   $("emptyMsg").textContent = message || "This browser cannot play that file. Try it in Chrome or Edge, or convert it to MP4 (H.264) first." + (v.error ? ` (Detail: ${v.error.code} ${v.error.message})` : "");
   renderAll();
@@ -420,11 +442,10 @@ const items = () => review || poses;
 const active = () => items().find(p => p.id === activeId) || null;
 function start() { v.play().catch(() => {}); }
 function loopPose(p) {
-  if (!p || !ready) return;
+  if (!p || !usable()) return;
   openStart = null;
   activeId = p.id;
-  v.currentTime = p.start;
-  start(); renderState(); reveal();
+  seekTo(p.start, true); renderState(); reveal();
   const li = document.querySelector("li.pose.on"), box = $("list");      // scroll the list only, never the page
   if (li) {
     const a = li.getBoundingClientRect(), b = box.getBoundingClientRect();
@@ -436,32 +457,37 @@ function stop() {
   v.pause();
   const p = active();
   activeId = null;
-  if (p) v.currentTime = p.start;
+  if (back) { back.play = false; if (p) back.t = p.start; }
+  else if (p) v.currentTime = p.start;
   renderState();
 }
 function step(d) {
   const list = items(), i = list.findIndex(p => p.id === activeId);
   if (i >= 0) return loopPose(list[i + d]);
   // Nothing selected: go to the pose nearest the playhead in that direction.
-  const byTime = [...list].sort((a, b) => a.start - b.start), t = v.currentTime;
+  const byTime = [...list].sort((a, b) => a.start - b.start), t = now();
   loopPose(d > 0 ? byTime.find(p => p.end > t) || byTime[0] : byTime.filter(p => p.start <= t).pop() || byTime[0]);
 }
-function toggle() { if (!ready) return; v.paused ? start() : v.pause(); }
-function goTo(t) {            // a free jump: leaving the pose ends its loop
-  if (!ready) return;
-  t = clamp(t, 0, v.duration);
+function toggle() {
+  if (ready) v.paused ? start() : v.pause();
+  else if (busy && back) { back.play = !back.play; renderState(); }
+  else if (usable()) seekTo(now(), true);
+}
+function goTo(t, play) {            // a free jump: leaving the pose ends its loop
+  if (!usable()) return;
+  t = clamp(t, 0, len);
   const p = active();
   if (p && (t < p.start || t >= p.end)) activeId = null;
-  v.currentTime = t; renderState();
+  seekTo(t, play); renderState();
 }
 function skip(d) {            // arrow keys stay inside the pose being looped
-  if (!ready) return;
+  if (!usable()) return;
   const p = active();
-  v.currentTime = p ? clamp(v.currentTime + d, p.start, p.end - 0.1) : clamp(v.currentTime + d, 0, v.duration);
+  seekTo(p ? clamp(now() + d, p.start, p.end - 0.1) : clamp(now() + d, 0, len));
 }
 function keepLoop() {
   const p = active();
-  if (p && !v.paused && !v.seeking && (v.currentTime >= p.end - 0.02 || v.currentTime < p.start - 0.3)) v.currentTime = p.start;
+  if (p && ready && drag === null && !v.paused && !v.seeking && (v.currentTime >= p.end - 0.02 || v.currentTime < p.start - 0.3)) v.currentTime = p.start;
 }
 v.addEventListener("timeupdate", keepLoop);       // still loops when the tab is in the background
 v.addEventListener("ended", () => { const p = active(); if (p) { v.currentTime = p.start; start(); } });
@@ -533,9 +559,9 @@ function setTime(p, which, t) {
   t = round(t);
   if (!ready) toast("Open the video again before changing times.");
   else if (!Number.isFinite(t)) toast("Write times like 1:05.5");
-  else if (which === "start" ? t < 0 || t > p.end - MIN : t < p.start + MIN || t > v.duration + 0.1)
+  else if (which === "start" ? t < 0 || t > p.end - MIN : t < p.start + MIN || t > len + 0.1)
     toast(which === "start" ? "The start must come before the end." : "The end must come after the start and inside the video.");
-  else { p[which] = Math.min(t, v.duration); save(); }
+  else { p[which] = Math.min(t, len); save(); }
   refresh(p);
 }
 function remove(p) {
@@ -629,41 +655,41 @@ function renderList() {
   $("aiBtn").hidden = !!review || PHONE; $("footPoses").hidden = !!review; $("footReview").hidden = !review;
   const h = $("hint");
   if (review) h.textContent = "Click one to watch it loop. Fix names and times with Edit, and untick what you don’t want.";
-  else if (!ready) h.textContent = "Open a video, then mark its poses here.";
+  else if (!usable()) h.textContent = "Open a video, then mark its poses here.";
   else if (!poses.length && touch) h.textContent = "Press Load copy to bring in poses made on your laptop. To mark your own, press Mark start when each pose begins.";
   else if (!poses.length) {
     h.replaceChildren("Play the video and press ", el("kbd", "", "S"), " when each pose starts. Every press also ends the pose before it. Press ", el("kbd", "", "E"), " to end the last one.");
   }
-  h.hidden = !review && ready && poses.length > 0;
+  h.hidden = !review && usable() && poses.length > 0;
   renderState();
 }
 function renderLane() {
   const lane = $("lane"); lane.replaceChildren();
-  if (!ready) return;
+  if (!usable()) return;
   items().forEach((p, i) => {
     const b = btn("", () => loopPose(p), `${p.name}, ${span(p)}`);
     b.append(el("b", "", i + 1), el("span", "", p.name));
     b.dataset.id = p.id; b.className = review ? "sug" : ""; b.tabIndex = -1;
-    b.style.left = 100 * p.start / v.duration + "%"; b.style.width = `calc(${100 * (p.end - p.start) / v.duration}% - 1px)`;
+    b.style.left = 100 * p.start / len + "%"; b.style.width = `calc(${100 * (p.end - p.start) / len}% - 1px)`;
     lane.append(b);
   });
-  if (openStart !== null) { const o = el("div", "open"); o.id = "openBlock"; o.style.left = 100 * openStart / v.duration + "%"; lane.append(o); }
+  if (openStart !== null) { const o = el("div", "open"); o.id = "openBlock"; o.style.left = 100 * openStart / len + "%"; lane.append(o); }
   fitLane();
 }
 /* A crowded timeline gets wider than the player and scrolls, so every pose has a readable tile. */
 let zoom = null;              // null: decide by itself, true or false: chosen with the button
 let holdFollow = 0, lastT = -1;
 function fitLane() {
-  const tape = $("tape"), w = tape.clientWidth, d = ready ? v.duration : 0;
-  const len = items().map(p => p.end - p.start).sort((a, b) => a - b);
-  const small = len.filter(x => w * x / d < 24).length;
-  const crowded = d > 0 && w > 0 && small >= 3 && small > len.length / 4;
-  const big = d > 0 && len.length > 0 && (zoom ?? crowded), was = tape.classList.contains("big");
+  const tape = $("tape"), w = tape.clientWidth, d = len;
+  const sizes = items().map(p => p.end - p.start).sort((a, b) => a - b);
+  const small = sizes.filter(x => w * x / d < 24).length;
+  const crowded = d > 0 && w > 0 && small >= 3 && small > sizes.length / 4;
+  const big = d > 0 && sizes.length > 0 && (zoom ?? crowded), was = tape.classList.contains("big");
   tape.classList.toggle("big", big);
   // Wide enough for the shorter poses (the shortest tenth is ignored, it may be a slip of the key).
-  const px = big ? clamp(d * 88 / len[Math.floor(len.length / 10)], w, 40000) : 0;
+  const px = big ? clamp(d * 88 / sizes[Math.floor(sizes.length / 10)], w, 40000) : 0;
   $("strip").style.width = big ? px + "px" : "";
-  $("zoom").hidden = !(crowded || zoom !== null) || !len.length;
+  $("zoom").hidden = !(crowded || zoom !== null) || !sizes.length;
   $("zoom").textContent = big ? "Whole timeline" : "Bigger tiles";
   const bs = [...$("lane").querySelectorAll("button")].map(b => [b, b.offsetWidth]);
   for (const [b, bw] of bs) b.style.fontSize = !big && bw < 8 * b.firstChild.textContent.length + 2 ? "0" : "";   // hide a number that does not fit
@@ -672,7 +698,7 @@ function fitLane() {
 function reveal(smooth = true) {      // bring the looping pose, or else the playhead, to the middle
   const tape = $("tape");
   if (!tape.classList.contains("big")) return;
-  const k = $("strip").offsetWidth / v.duration, p = active(), w = tape.clientWidth;
+  const k = $("strip").offsetWidth / len, p = active(), w = tape.clientWidth;
   const mid = p && (p.end - p.start) * k < w ? (p.start + p.end) / 2 : (p ? p.start : v.currentTime) + w * 0.4 / k;
   holdFollow = performance.now() + 700;
   tape.scrollTo({ left: mid * k - w / 2, behavior: smooth && !matchMedia("(prefers-reduced-motion:reduce)").matches ? "smooth" : "instant" });
@@ -682,7 +708,7 @@ function follow(t) {                  // keep the playhead in view while it move
   lastT = t;
   const tape = $("tape");
   if (performance.now() < holdFollow || !tape.classList.contains("big") || $("track").matches(":active")) return;
-  const x = $("strip").offsetWidth * t / v.duration - tape.scrollLeft, w = tape.clientWidth;
+  const x = $("strip").offsetWidth * t / len - tape.scrollLeft, w = tape.clientWidth;
   if (x < 0 || x > w - 12) tape.scrollLeft += x - w * 0.2;
 }
 $("zoom").onclick = () => { zoom = !$("tape").classList.contains("big"); fitLane(); };
@@ -712,10 +738,10 @@ function renderState() {
   document.querySelectorAll("li.pose, #lane button").forEach(e => e.classList.toggle("on", e.dataset.id === activeId));
   $("nowName").textContent = p ? p.name : openStart !== null ? "Marking a pose" : "Whole video";
   $("nowInfo").textContent = p ? `${i + 1} of ${list.length}, looping` : openStart !== null ? `started at ${clock(openStart)}` : "";
-  $("play").textContent = v.paused ? "Play" : "Pause";
-  $("play").disabled = $("stop").disabled = !ready;
-  $("prev").disabled = !ready || !list.length || i === 0;
-  $("next").disabled = !ready || !list.length || (i >= 0 && i === list.length - 1);
+  $("play").textContent = playing() ? "Pause" : "Play";
+  $("play").disabled = $("stop").disabled = !usable();
+  $("prev").disabled = !usable() || !list.length || i === 0;
+  $("next").disabled = !usable() || !list.length || (i >= 0 && i === list.length - 1);
   $("markStart").disabled = !ready || !!review;
   $("markStart").textContent = openStart !== null ? "Mark next start" : "Mark start";
   $("markEnd").disabled = !ready || openStart === null;
@@ -729,7 +755,7 @@ function renderAll() { renderList(); renderLane(); }
 
 (function frame() {
   keepLoop();
-  const d = ready ? v.duration : 0, t = ready ? v.currentTime : 0, pct = d ? 100 * t / d + "%" : "0%";
+  const d = len, t = now(), pct = d ? 100 * t / d + "%" : "0%";
   $("head").style.left = $("done").style.width = pct;
   const text = clock(t);
   if ($("counter").dataset.t !== text + d) {
@@ -778,8 +804,8 @@ function parseList(text) {
     if (m) out.push({ start: parseClock(m[1]), end: m[2] ? parseClock(m[2]) : null, name: m[3].trim() || "Pose " + (out.length + 1) });
   }
   out.sort((a, b) => a.start - b.start);
-  out.forEach((p, i) => { if (p.end === null) p.end = out[i + 1] ? out[i + 1].start : v.duration; });
-  return out.filter(p => p.start < v.duration && p.end > p.start);
+  out.forEach((p, i) => { if (p.end === null) p.end = out[i + 1] ? out[i + 1].start : len; });
+  return out.filter(p => p.start < len && p.end > p.start);
 }
 $("pasteBtn").onclick = () => { $("pasteErr").textContent = ""; $("pasteDlg").showModal(); };
 $("pasteGo").onclick = () => {
@@ -862,6 +888,7 @@ $("sortBtn").onclick = () => { poses.sort((a, b) => a.start - b.start); save(); 
 /* ---------- buttons, mouse, keys ---------- */
 $("openBtn").onclick = $("openBtn2").onclick = () => $("file").click();
 $("file").onchange = e => { openFile(e.target.files[0]); e.target.value = ""; };
+$("retryBtn").onclick = () => seekTo(now(), true);
 $("play").onclick = toggle; $("stop").onclick = stop; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
 $("markStart").onclick = markStart; $("markEnd").onclick = markEnd;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $("player").requestFullscreen().then(() => {
@@ -870,10 +897,20 @@ const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() 
 $("fs").onclick = fullscreen;
 document.addEventListener("fullscreenchange", () => $("fs").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen");
 
-const at = e => { const r = $("track").getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * v.duration; };
-$("track").onpointerup = () => $("track").blur();      // else the next key press draws a focus ring around the whole bar
-$("track").onpointerdown = e => { if (!ready) return; $("track").setPointerCapture(e.pointerId); goTo(at(e)); };
-$("track").onpointermove = e => { if (ready && $("track").hasPointerCapture(e.pointerId)) goTo(at(e)); };
+const at = e => { const r = $("track").getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * len; };
+// While a finger drags, ask for a new picture only when the last one has arrived: phones choke on a queue of jumps.
+let dragWas = false;
+$("track").onpointerdown = e => { if (!usable()) return; $("track").setPointerCapture(e.pointerId); dragWas = playing(); drag = at(e); goTo(drag); };
+$("track").onpointermove = e => {
+  if (drag === null || !$("track").hasPointerCapture(e.pointerId)) return;
+  drag = at(e);
+  if (ready && !v.seeking) goTo(drag);
+};
+$("track").onpointerup = $("track").onpointercancel = () => {
+  $("track").blur();                  // else the next key press draws a focus ring around the whole bar
+  if (drag === null) return;
+  const t = drag; drag = null; goTo(t, touch || dragWas);      // on a phone, letting go always plays from there
+};
 
 const isFile = e => e.dataTransfer?.types.includes("Files");
 addEventListener("dragover", e => { if (isFile(e)) { e.preventDefault(); document.body.classList.add("dropping"); } });
@@ -890,7 +927,7 @@ document.addEventListener("keydown", e => {
   const run = { " ": toggle, n: () => !$("next").disabled && step(1), p: () => !$("prev").disabled && step(-1), x: stop, s: markStart, e: markEnd,
     f: fullscreen, arrowleft: () => skip(-5), arrowright: () => skip(5), "[": () => setSpeed(speed - 0.05), "]": () => setSpeed(speed + 0.05) }[k];
   if (!run || (e.repeat && !k.startsWith("arrow"))) return;
-  e.preventDefault(); if (ready) run();
+  e.preventDefault(); if (usable()) run();
 });
 if (touch) $("importFile").removeAttribute("accept");      // some Android file lists grey out .json files
 setSpeed(speed); renderAll();

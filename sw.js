@@ -1,5 +1,5 @@
 // Keeps the app on the phone so that it opens without internet. Videos never pass through here.
-const CACHE = "pose-loop-50e19002ac", FILES = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
+const CACHE = "pose-loop-8667e67223", FILES = ["./", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting())));
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith("pose-loop-") && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", e => {
