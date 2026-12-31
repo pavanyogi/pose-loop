@@ -178,7 +178,7 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   #tape{margin:6px 12px 0}
   #controls{padding:6px 12px 10px;gap:7px}
   #moves,#speeds{width:100%}
-  #controls #moves button{flex:1;min-width:0;min-height:46px;padding:6px 2px}
+  #controls #moves button{flex:1 1 auto;min-width:0;min-height:46px;padding:6px 2px}
   #controls #speeds button{flex:1;min-width:0;min-height:40px;padding:6px 0}
   #fs{margin:0}
   #fs,#more,#zoom{flex:1;min-height:42px}
@@ -207,7 +207,7 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   #tape.big #lane button span{-webkit-line-clamp:1}
   #tape.big{scrollbar-width:none;padding-bottom:0}
   #controls{padding:2px 12px 8px;flex-wrap:nowrap;gap:8px}
-  #controls button{min-height:42px;padding:6px 9px}
+  #controls button{min-height:42px;padding:6px 6px}
   #speeds button{padding:6px 5px}
   #custom,#marking,#zoom,#stop{display:none!important}
 }
@@ -261,7 +261,8 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
         <button id="prev" title="Previous pose (P)">Previous</button>
         <button id="play" class="strong" title="Play or pause (Space)">Play</button>
         <button id="next" title="Next pose (N)">Next</button>
-        <button id="stop" title="Stop looping (X)">Stop</button>
+        <button id="loop" title="Repeat the pose, on or off (L)" aria-pressed="false">Loop</button>
+        <button id="stop" title="Stop and go back to the start of the pose (X)">Stop</button>
       </div>
       <div id="speeds"></div>
       <div id="custom"><label for="speed">Custom speed</label><input id="speed" type="number" min="0.25" max="3" step="0.05" value="1"></div>
@@ -501,6 +502,21 @@ function openFailed(message) {        // the key is kept, so changes to the pose
 /* ---------- playing and looping ---------- */
 const items = () => review || poses;
 const active = () => items().find(p => p.id === activeId) || null;
+const poseAt = t => items().reduce((a, q) => t >= q.start && t < q.end && (!a || q.start > a.start) ? q : a, null);
+let loop = true;                      // on: a chosen pose repeats. Off: the video plays on, and the selection moves along with it
+function toggleLoop() {               // the button is lit only while a pose really repeats
+  if (!usable()) return;
+  if (loop && active()) loop = false;
+  else {
+    loop = true;
+    if (openStart !== null) toast("Press Mark end first, then Loop.");
+    else {
+      const p = active() || poseAt(now());
+      if (p) activeId = p.id; else toast("There is no pose at this moment. The next pose you choose will loop.");
+    }
+  }
+  renderState();
+}
 function start() { v.play().catch(() => {}); }
 function loopPose(p) {
   if (!p || !usable()) return;
@@ -543,15 +559,21 @@ function goTo(t, play) {            // a free jump: leaving the pose ends its lo
 }
 function skip(d) {            // arrow keys stay inside the pose being looped
   if (!usable()) return;
-  const p = active();
+  const p = loop && active();
   seekTo(p ? clamp(now() + d, p.start, p.end - 0.1) : clamp(now() + d, 0, len));
 }
 function keepLoop() {
   const p = active();
+  if (!loop) {
+    if (!ready || drag !== null || v.seeking || openStart !== null || p && v.currentTime >= p.start - 0.3 && v.currentTime < p.end) return;
+    const q = poseAt(v.currentTime), id = q ? q.id : null;
+    if (id !== activeId) { activeId = id; renderState(); }
+    return;
+  }
   if (p && ready && drag === null && !v.paused && !v.seeking && (v.currentTime >= p.end - 0.02 || v.currentTime < p.start - 0.3)) v.currentTime = p.start;
 }
 v.addEventListener("timeupdate", keepLoop);       // still loops when the tab is in the background
-v.addEventListener("ended", () => { const p = active(); if (p) { v.currentTime = p.start; start(); } });
+v.addEventListener("ended", () => { const p = active(); if (p && loop) { v.currentTime = p.start; start(); } });
 v.addEventListener("play", renderState);
 v.addEventListener("pause", renderState);
 const sideways = matchMedia("(orientation:landscape) and (max-height:500px)");
@@ -629,7 +651,7 @@ function remove(p) {
   const list = items(), i = list.indexOf(p);
   if (i < 0) return;
   list.splice(i, 1);
-  if (activeId === p.id) stop();
+  if (activeId === p.id && loop) stop();
   if (editId === p.id) editId = null;
   save(); renderAll();
   toast(`Deleted “${p.name}”.`, "Undo", () => {
@@ -671,7 +693,7 @@ function row(p, i) {
       if (from >= 0) move(poses[from], from < to ? to - 1 : to);
     };
   }
-  const b = el("button", "play"); b.type = "button"; b.title = "Loop this pose"; b.onclick = () => loopPose(p);
+  const b = el("button", "play"); b.type = "button"; b.title = "Play this pose"; b.onclick = () => loopPose(p);
   b.append(el("span", "no", i + 1), el("span", "nm", p.name), el("span", "tm", span(p)));
   if (p.why) b.append(el("span", "why", p.why));
   r.append(b, btn(editId === p.id ? "Close" : "Edit", () => { editId = editId === p.id ? null : p.id; renderList(); if (editId && !touch) document.querySelector(".edit input").select(); }));
@@ -785,7 +807,7 @@ for (const type of ["pointerdown", "pointermove", "touchmove"]) $("tape").addEve
 new ResizeObserver(fitLane).observe($("tape"));
 let nowId = null;
 function showNow(t, d) {              // frame the pose that is playing: the looping one, or the one at the playhead
-  const p = active() || (d ? items().reduce((a, q) => t >= q.start && t < q.end && (!a || q.start > a.start) ? q : a, null) : null);
+  const p = active() || (d ? poseAt(t) : null);
   const ring = $("ring"); ring.hidden = !p;
   if (p) { ring.style.left = 100 * p.start / d + "%"; ring.style.width = `calc(${100 * (p.end - p.start) / d}% - 1px)`; }
   const id = p ? p.id : null, li = id && document.querySelector(`li.pose[data-id="${id}"]`);
@@ -798,9 +820,11 @@ function renderState() {
   const list = items(), p = active(), i = list.indexOf(p);
   document.querySelectorAll("li.pose, #lane button").forEach(e => e.classList.toggle("on", e.dataset.id === activeId));
   $("nowName").textContent = p ? p.name : openStart !== null ? "Marking a pose" : "Whole video";
-  $("nowInfo").textContent = p ? `${i + 1} of ${list.length}, looping` : openStart !== null ? `started at ${clock(openStart)}` : "";
+  $("nowInfo").textContent = p ? `${i + 1} of ${list.length}${loop ? ", looping" : ""}` : openStart !== null ? `started at ${clock(openStart)}` : "";
   $("play").textContent = playing() ? "Pause" : "Play";
   $("play").disabled = $("stop").disabled = !usable();
+  $("loop").disabled = !usable() || !list.length;
+  $("loop").classList.toggle("sel", !!p && loop); $("loop").setAttribute("aria-pressed", !!p && loop);
   $("prev").disabled = !usable() || !list.length || i === 0;
   $("next").disabled = !usable() || !list.length || (i >= 0 && i === list.length - 1);
   $("markStart").disabled = !ready || !!review;
@@ -1077,7 +1101,7 @@ $("file").onchange = e => pick(e.target.files[0]);
 $("logBtn").onclick = $("logBtn2").onclick = () => { $("logDlg").showModal(); showLog(); };
 $("logCopy").onclick = () => navigator.clipboard.writeText(log.join("\n")).then(() => { $("logCopy").textContent = "Copied"; setTimeout(() => $("logCopy").textContent = "Copy", 1500); }, () => toast("Take a screenshot instead."));
 $("retryBtn").onclick = () => seekTo(now(), true);
-$("play").onclick = toggle; $("stop").onclick = stop; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
+$("play").onclick = toggle; $("stop").onclick = stop; $("loop").onclick = toggleLoop; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
 $("markStart").onclick = markStart; $("markEnd").onclick = markEnd;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $("player").requestFullscreen().then(() => {
   if (touch && v.videoWidth > v.videoHeight) screen.orientation?.lock?.("landscape").catch(() => { });      // turn the phone's screen for a wide video
@@ -1112,7 +1136,7 @@ document.addEventListener("keydown", e => {
   if (e.target.matches("input:not([type=checkbox]),textarea,select")) return;
   const k = e.key.toLowerCase();
   if (k === " " && e.target.matches("button,input")) return;
-  const run = { " ": toggle, n: () => !$("next").disabled && step(1), p: () => !$("prev").disabled && step(-1), x: stop, s: markStart, e: markEnd,
+  const run = { " ": toggle, n: () => !$("next").disabled && step(1), p: () => !$("prev").disabled && step(-1), x: stop, l: toggleLoop, s: markStart, e: markEnd,
     f: fullscreen, arrowleft: () => skip(-5), arrowright: () => skip(5), "[": () => setSpeed(speed - 0.05), "]": () => setSpeed(speed + 0.05) }[k];
   if (!run || (e.repeat && !k.startsWith("arrow"))) return;
   e.preventDefault(); if (usable()) run();
