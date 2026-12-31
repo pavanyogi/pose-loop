@@ -37,6 +37,16 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 370px}
 #stage{flex:1;min-height:0;position:relative;background:#0c1412}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;background:#0c1412}
+#copy{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:#0c1412}
+#copy[hidden]{display:none}
+#copy h2{font:600 22px/1.2 var(--num);margin:0}
+#copy p{margin:0;color:#aebdb7;max-width:46ch}
+#copy progress{width:min(320px,80%);height:12px;accent-color:#ffd21f}
+#shelfList{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:50vh;overflow:auto}
+#shelfList li{display:flex;gap:6px;align-items:center}
+#shelfList li button:first-child{flex:1;min-width:0;text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:48px}
+#shelfList small{display:block;color:var(--soft)}
+#logText{max-height:55vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.45 monospace;margin:0;user-select:text}
 #empty h2{font:600 26px/1.2 var(--num);margin:0}
 #empty p{margin:0;color:#aebdb7;max-width:46ch}
 body.dropping #stage{outline:4px dashed var(--mark);outline-offset:-12px}
@@ -208,7 +218,7 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
-if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (!file) location.reload(); }, { once: true });      // a new version arrived: use it now, unless a video is open
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (!file || !copying && v.paused && performance.now() < 20000) location.reload(); }, { once: true });      // a new version arrived: use it now, unless a video is open
 navigator.storage?.persist?.();      // ask the browser not to clear saved poses when space is short
 </script>
 </head>
@@ -224,10 +234,16 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
   <section id="player" aria-label="Player">
     <div id="stage">
       <video id="v" playsinline></video>
+      <div id="copy" hidden>
+        <h2>Copying the video into the app</h2>
+        <progress id="copyBar" max="100" value="0"></progress>
+        <p id="copyMsg" role="status"></p>
+        <button id="copySkip">Play without copying</button>
+      </div>
       <div id="empty">
         <h2 id="emptyTitle">Open a yoga video to begin</h2>
         <p id="emptyMsg">Choose a video file from this device. Your poses are saved and come back when you open the same video again.</p>
-        <div><button class="primary" id="retryBtn" hidden>Try again</button> <button class="primary" id="openBtn2">Open video</button></div>
+        <div><button class="primary" id="retryBtn" hidden>Try again</button> <button class="primary" id="openBtn2">Open video</button> <button id="logBtn2" hidden>Details</button></div>
       </div>
     </div>
     <div id="deck">
@@ -270,6 +286,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
       <button class="quiet" id="pasteBtn">Paste list</button>
       <button class="quiet" id="exportBtn">Save copy</button>
       <button class="quiet" id="importBtn">Load copy</button>
+      <button class="quiet" id="logBtn">Details</button>
       <input type="file" id="importFile" accept=".json" hidden>
     </div>
     <div class="foot" id="footReview" hidden>
@@ -294,6 +311,24 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
   </form>
 </dialog>
 
+<dialog id="shelfDlg">
+  <form method="dialog">
+    <h2>Your videos</h2>
+    <p>These are kept inside the app, so they always play. Removing one frees space; the original file and your poses stay.</p>
+    <ul id="shelfList"></ul>
+    <div class="end"><button value="cancel">Close</button><button class="primary" id="shelfAdd" type="button">Add a video</button></div>
+  </form>
+</dialog>
+
+<dialog id="logDlg">
+  <form method="dialog">
+    <h2>Details</h2>
+    <p>What the app and the video did, newest last. It stays on this device unless you share it.</p>
+    <pre id="logText"></pre>
+    <div class="end"><button id="logCopy" type="button">Copy</button><button class="primary" value="cancel">Close</button></div>
+  </form>
+</dialog>
+
 <dialog id="pasteDlg">
   <form method="dialog">
     <h2>Paste a list of times</h2>
@@ -315,7 +350,24 @@ const newId = () => Math.random().toString(36).slice(2, 10);
 const round = t => Math.round(t * 10) / 10;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
-let file = null, fileUrl = "", key = "", ready = false;
+let file = null, title = "", fileUrl = "", key = "", ready = false;
+
+/* ---------- a small log, to find out what a phone does ---------- */
+const log = [];
+function note(text) {
+  log.push(new Date().toLocaleTimeString("en-GB") + "  " + text);
+  if (log.length > 150) log.splice(0, log.length - 150);
+  if ($("logDlg").open) showLog();
+}
+const why = e => e ? `${e.name || "Error"}: ${e.message || e}` : "unknown";
+const mb = n => (n / 1e6).toFixed(n < 1e7 ? 1 : 0) + " MB";
+function showLog() { const p = $("logText"); p.textContent = log.join("\n"); p.scrollTop = p.scrollHeight; }
+note(`Pose Loop ${PHONE ? "phone" : "laptop"} version, ${navigator.userAgent}`);
+addEventListener("error", e => { if (e.message) note("App error: " + e.message + " line " + e.lineno); });
+addEventListener("unhandledrejection", e => note("App error: " + why(e.reason)));
+document.addEventListener("visibilitychange", () => note(document.hidden ? "App went to the background" : "App is in front again"));
+for (const t of ["seeking", "seeked", "waiting", "stalled", "pause", "playing", "loadedmetadata"])
+  v.addEventListener(t, () => { if (drag === null || t !== "seeking" && t !== "seeked") note(`video ${t} at ${v.currentTime.toFixed(1)}`); });
 let poses = [], review = null;          // review = AI or pasted suggestions waiting for a yes
 let activeId = null, editId = null, openStart = null, job = null;
 
@@ -334,7 +386,7 @@ function parseClock(text) {
 /* ---------- saving ---------- */
 function save() {
   if (!key) return;
-  try { localStorage.setItem(key, JSON.stringify({ name: file.name, poses, review })); }
+  try { localStorage.setItem(key, JSON.stringify({ name: title, poses, review })); }
   catch { toast("Could not save your poses in this browser. Use “Save copy” to keep them."); }
 }
 const validList = (list, extra) => (Array.isArray(list) ? list : []).filter(p =>
@@ -350,9 +402,11 @@ let back = null, len = 0, busy = false, tries = 0, lastError = 0, retryTimer, dr
 const usable = () => ready || !!key && len > 0;
 const now = () => drag !== null ? drag : ready ? v.currentTime : back ? back.t : 0;
 const playing = () => ready ? !v.paused : busy && !!back && back.play;
-function openFile(f) {
+function openFile(f, name) {
   if (!f) return;
   if (job) return toast("Wait for the AI suggestions, or cancel them, before opening another video.");
+  title = name || f.name;
+  note(`Open "${title}" ${mb(f.size)} ${f.type || "no type"}, changed ${new Date(f.lastModified).toISOString()}${name ? ", from the app's own storage" : ""}`);
   file = f; ready = busy = false; key = ""; len = 0; drag = null;
   poses = []; review = null; activeId = editId = openStart = zoom = null;
   if (back && back.size !== f.size) back = null;
@@ -360,7 +414,7 @@ function openFile(f) {
   if (fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl = URL.createObjectURL(f);
   v.src = fileUrl;
-  $("fileName").textContent = f.name;
+  $("fileName").textContent = title;
   renderAll();
 }
 v.addEventListener("loadedmetadata", () => {
@@ -375,7 +429,7 @@ v.addEventListener("loadedmetadata", () => {
       return;
     }
   }
-  key = `poseloop:${file.name}:${file.size}`;
+  key = `poseloop:${title}:${file.size}`;
   if (!localStorage.getItem(key)) {   // Android may give the same video another name, so look for one of exactly this size
     const k = Object.keys(localStorage).find(k => k.startsWith("poseloop:") && k.endsWith(":" + file.size));
     if (k) key = k;
@@ -395,17 +449,23 @@ v.addEventListener("loadedmetadata", () => {
 });
 v.addEventListener("error", () => {
   if (!v.getAttribute("src")) return;
+  note(`video error ${v.error ? v.error.code + " " + v.error.message : ""} at ${v.currentTime.toFixed(1)}`);
   if (usable()) recover(); else openFailed();
 });
 async function recover() {            // phones can interrupt a video that plays well: load it again and go on from the same place
-  const f = file, t = Date.now(), why = v.error ? `${v.error.code} ${v.error.message}`.trim() : ready ? "no picture for 6 seconds" : "it did not load";
+  const f = file, t = Date.now(), cause = v.error ? `${v.error.code} ${v.error.message}`.trim() : ready ? "no picture for 6 seconds" : "it did not load";
   if (ready) back = { t: v.currentTime, play: !v.paused, size: f.size };
   tries = t - lastError > 20000 ? 1 : tries + 1; lastError = t; ready = false; busy = true;
   clearTimeout(retryTimer); renderState();
   try { await f.slice(0, 1).arrayBuffer(); await f.slice(f.size - 1).arrayBuffer(); }
-  catch { if (file === f) openFailed("Your phone or computer stopped sharing this video with the app. Press Open video and choose it again. Your poses are safe."); return; }
+  catch (e) {
+    note("Reading the file failed. " + why(e));
+    if (file === f) openFailed(`Your phone or computer stopped sharing this video with the app. Press Open video and choose it again. Your poses are safe. (Detail: ${e && e.name || "unknown"})`);
+    return;
+  }
+  note(`The file can be read. Loading the video again, try ${tries}, reason: ${cause}`);
   if (file !== f || ready) return;
-  if (tries > 4) return openFailed(`It keeps stopping here. Press Try again, or tap another place on the timeline. Your poses are safe. (Detail: ${why})`);
+  if (tries > 4) return openFailed(`It keeps stopping here. Press Try again, or tap another place on the timeline. Your poses are safe. (Detail: ${cause})`);
   if (tries > 2) back.t += 1;         // the same spot failed twice: step over it
   const reload = () => {
     if (file !== f || ready || !busy) return;
@@ -431,7 +491,8 @@ setInterval(() => {
 function openFailed(message) {        // the key is kept, so changes to the poses are still saved
   ready = busy = false; clearTimeout(retryTimer); if (!key) document.body.classList.remove("ready");
   $("empty").hidden = false;
-  activeId = null; v.pause(); $("retryBtn").hidden = !key;
+  note("Stopped: " + (message || "cannot play this file"));
+  activeId = null; v.pause(); $("logBtn2").hidden = false; $("retryBtn").hidden = !key;
   $("emptyTitle").textContent = key ? "The video stopped" : "This video did not open";
   $("emptyMsg").textContent = message || "This browser cannot play that file. Try it in Chrome or Edge, or convert it to MP4 (H.264) first." + (v.error ? ` (Detail: ${v.error.code} ${v.error.message})` : "");
   renderAll();
@@ -866,8 +927,8 @@ $("jobCancel").onclick = () => { const id = job?.id; endJob("Cancelled."); if (i
 
 /* ---------- copies ---------- */
 $("exportBtn").onclick = () => {
-  const a = el("a"), url = URL.createObjectURL(new Blob([JSON.stringify({ app: "pose-loop", video: file.name, poses: poses.map(({ name, start, end }) => ({ name, start, end })) }, null, 2)], { type: "application/json" }));
-  a.href = url; a.download = file.name.replace(/\.[^.]+$/, "") + " - poses.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const a = el("a"), url = URL.createObjectURL(new Blob([JSON.stringify({ app: "pose-loop", video: title, poses: poses.map(({ name, start, end }) => ({ name, start, end })) }, null, 2)], { type: "application/json" }));
+  a.href = url; a.download = title.replace(/\.[^.]+$/, "") + " - poses.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = async e => {
@@ -886,8 +947,98 @@ $("importFile").onchange = async e => {
 $("sortBtn").onclick = () => { poses.sort((a, b) => a.start - b.start); save(); renderAll(); };
 
 /* ---------- buttons, mouse, keys ---------- */
-$("openBtn").onclick = $("openBtn2").onclick = () => $("file").click();
-$("file").onchange = e => { openFile(e.target.files[0]); e.target.value = ""; };
+/* ---------- videos kept inside the phone app ---------- */
+// Android may stop sharing a chosen file at any time, so the phone app copies it once into its own storage and plays that.
+const KEEP = PHONE && touch && !!navigator.storage?.getDirectory && "createWritable" in (window.FileSystemFileHandle?.prototype || {});
+const SHELF = "poseloop-videos";
+let copying = null;
+const shelf = () => { try { return JSON.parse(localStorage.getItem(SHELF)) || {}; } catch { return {}; } };      // { file in storage: { name, size, when } }
+const setShelf = o => localStorage.setItem(SHELF, JSON.stringify(o));
+const room = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("videos", { create: true });
+async function stored(id, size) {
+  try { const f = await (await (await room()).getFileHandle(id)).getFile(); return f.size === size ? f : null; } catch { return null; }
+}
+async function openStored(id) {
+  const o = shelf(), it = o[id], f = it && await stored(id, it.size);
+  if (!f) { if (it) { delete o[id]; setShelf(o); } note(`Stored video ${id} is missing`); return false; }
+  it.when = Date.now(); setShelf(o); openFile(f, it.name);
+  return true;
+}
+async function pick(f) {
+  if (!f) return;
+  if (!KEEP) return openFile(f);
+  if (copying) return toast("Wait for the copy to finish first.");
+  const id = f.size + "." + (/\.([a-z0-9]{2,4})$/i.exec(f.name)?.[1] || "mp4").toLowerCase();
+  if (shelf()[id] && await openStored(id)) return;
+  note(`Chosen "${f.name}" ${mb(f.size)} ${f.type}, changed ${new Date(f.lastModified).toISOString()}`);
+  const me = copying = { skip: false }; let w = null, dir = null, at = 0, reading = false, lock = null;
+  v.pause(); $("copyBar").value = 0; $("copyMsg").textContent = "This is needed only once. Keep the app open."; $("copy").hidden = false; scrollTo(0, 0);
+  try {
+    const q = await navigator.storage.estimate(); note(`Storage: ${mb(q.usage)} used of ${mb(q.quota)}`);
+    if (q.quota - q.usage < f.size * 1.02) throw Object.assign(new Error("not enough free space"), { name: "QuotaExceededError" });
+    navigator.storage.persist?.().then(ok => note("Storage kept by the browser: " + ok)).catch(() => { });
+    lock = await navigator.wakeLock?.request("screen").catch(() => null);
+    dir = await room(); w = await (await dir.getFileHandle(id, { create: true })).createWritable();
+    const STEP = 8 * 1024 * 1024, t0 = Date.now();
+    while (at < f.size && !me.skip) {
+      let part = null;
+      for (let n = 1; !part; n++) {
+        reading = true;
+        try { part = await f.slice(at, at + STEP).arrayBuffer(); }
+        catch (e) { note(`Copy: reading at ${mb(at)} failed, try ${n}. ${why(e)}`); if (n >= 4) throw e; await new Promise(r => setTimeout(r, 500 * n)); }
+      }
+      reading = false;
+      await w.write(part); at += part.byteLength;
+      const done = 100 * at / f.size, left = (Date.now() - t0) / at * (f.size - at) / 1000;
+      $("copyBar").value = done;
+      $("copyMsg").textContent = `${Math.floor(done)}% of ${mb(f.size)}${at > 5 * STEP ? `, about ${left < 60 ? Math.ceil(left) + " seconds" : Math.ceil(left / 60) + " minutes"} left` : ""}. This is needed only once. Keep the app open.`;
+    }
+    if (me.skip) { await w.abort(); w = null; await dir.removeEntry(id).catch(() => { }); note("Copy skipped"); return openFile(f); }
+    await w.close(); w = null;
+    note(`Copied ${mb(at)} in ${Math.round((Date.now() - t0) / 1000)} s`);
+    const o = shelf(); o[id] = { name: f.name, size: f.size, when: Date.now() }; setShelf(o);
+    if (!await openStored(id)) throw new Error("the copy is not complete");
+    toast("The video is now inside the app. Next time it opens by itself.");
+  } catch (e) {
+    note("Copy failed. " + why(e));
+    if (w) await w.abort().catch(() => { });
+    if (dir) await dir.removeEntry(id).catch(() => { });
+    if (reading) {
+      openFile(f);                    // shows the poses if it can still be opened at all
+      toast(`Your phone stopped sharing the video after ${mb(at)}. Press Details and send a screenshot.`);
+    } else {
+      openFile(f);
+      toast(e?.name === "QuotaExceededError" ? "Not enough free space to keep a copy, so the video plays from your phone's folder." : "The video could not be copied, so it plays from your phone's folder.");
+    }
+  } finally { copying = null; $("copy").hidden = true; lock?.release().catch(() => { }); }
+}
+$("copySkip").onclick = () => { if (copying) copying.skip = true; };
+function closeVideo() {
+  file = null; title = ""; key = ""; len = 0; ready = busy = false; back = null; clearTimeout(retryTimer);
+  poses = []; review = null; activeId = editId = openStart = zoom = null;
+  v.removeAttribute("src"); v.load(); if (fileUrl) URL.revokeObjectURL(fileUrl); fileUrl = "";
+  $("fileName").textContent = "No video open"; $("emptyTitle").textContent = "Open a yoga video to begin"; $("emptyMsg").textContent = "Choose a video file from this device.";
+  $("retryBtn").hidden = true; $("empty").hidden = false; document.body.classList.remove("ready"); renderAll();
+}
+function showShelf() {
+  const o = shelf(), box = $("shelfList"); box.replaceChildren();
+  for (const [id, it] of Object.entries(o).sort((a, b) => b[1].when - a[1].when)) {
+    const li = el("li"), b = btn("", () => { $("shelfDlg").close(); openStored(id).then(ok => ok || toast("That copy is gone. Add the video again.")); }), x = btn("Remove", async () => {
+      if (x.textContent === "Remove") { x.textContent = "Sure?"; return; }
+      if (file && file.size === it.size) closeVideo();
+      try { await (await room()).removeEntry(id); } catch (e) { note("Remove failed. " + why(e)); }
+      const left = shelf(); delete left[id]; setShelf(left); showShelf();
+    });
+    b.append(it.name, el("small", "", mb(it.size))); b.type = x.type = "button"; li.append(b, x); box.append(li);
+  }
+  if (!box.children.length) box.append(el("li", "", "No videos yet."));
+}
+const browse = () => { $("file").value = ""; $("file").click(); };      // the choice is not cleared afterwards: that could end the phone's permission
+$("openBtn").onclick = $("openBtn2").onclick = () => { if (KEEP && !copying && Object.keys(shelf()).length) { showShelf(); $("shelfDlg").showModal(); } else browse(); };
+$("shelfAdd").onclick = () => { $("shelfDlg").close(); browse(); };
+$("file").onchange = e => pick(e.target.files[0]);
+$("logBtn").onclick = $("logBtn2").onclick = () => { $("logDlg").showModal(); showLog(); };
+$("logCopy").onclick = () => navigator.clipboard.writeText(log.join("\n")).then(() => { $("logCopy").textContent = "Copied"; setTimeout(() => $("logCopy").textContent = "Copy", 1500); }, () => toast("Take a screenshot instead."));
 $("retryBtn").onclick = () => seekTo(now(), true);
 $("play").onclick = toggle; $("stop").onclick = stop; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
 $("markStart").onclick = markStart; $("markEnd").onclick = markEnd;
@@ -931,6 +1082,10 @@ document.addEventListener("keydown", e => {
 });
 if (touch) $("importFile").removeAttribute("accept");      // some Android file lists grey out .json files
 setSpeed(speed); renderAll();
+if (KEEP) (async () => {              // start with the video used last
+  const o = shelf(), last = Object.keys(o).sort((a, b) => o[b].when - o[a].when)[0];
+  if (last && !file) await openStored(last);
+})();
 </script>
 </body>
 </html>
