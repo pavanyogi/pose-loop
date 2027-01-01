@@ -7,15 +7,17 @@ There are two versions, made from the same code:
 | | Laptop | Android phone |
 |---|---|---|
 | Open it | Double-click **Pose Loop.bat** | https://pavanyogi.github.io/pose-loop/ or its Home screen icon |
-| Works without internet | Yes | Yes, after the first visit |
+| Works without internet | Yes, except YouTube links | Yes, after the first visit, except YouTube links |
 | Suggest with AI | Yes | No |
+| My flows | Yes | Yes |
+| Load from YouTube | Yes | Yes (the button says **YouTube**) |
 | Where the video is | Stays in its own folder | Copied into the app, or played without a copy |
 
-Your videos and pose lists are never uploaded to the website. Only **Suggest with AI** on the laptop sends anything out (see section 6).
+Your videos and pose lists are never uploaded to the website. **Suggest with AI** on the laptop sends parts of the video out (see section 6), and **Load from YouTube** plays the video from YouTube (see section 12).
 
-This repository holds the phone version only. The laptop files named below (`Pose Loop.bat`, `server.py`, `build_phone.py`) are not in it.
+> This repository holds the phone version only. The laptop files named below (`Pose Loop.bat`, `server.py`, `build_phone.py`) are not in it.
 
-**Contents:** 1 Quick start · 2 The screen · 3 Practise · 4 Mark and edit poses · 5 The JSON file · 6 AI suggestions · 7 Phone · 8 Where things are saved · 9 Problems · 10 Files and updating
+**Contents:** 1 Quick start · 2 The screen · 3 Practise · 4 Mark and edit poses · 5 The JSON file · 6 AI suggestions · 7 Phone · 8 Where things are saved · 9 Problems · 10 Files and updating · 11 My flows · 12 Load from YouTube
 
 ## 1. Quick start
 
@@ -102,7 +104,7 @@ Press Enter to jump, or Esc to cancel. If Loop was yellow, the pose at that time
 1:02:15 Savasana
 ```
 
-**Save copy** downloads the list as a `.json` file. **Load copy** brings one in.
+**Save copy** downloads the list, and your saved flows, as a `.json` file. **Load copy** brings one in.
 
 ## 5. The JSON file
 
@@ -125,7 +127,7 @@ This is what **Save copy** makes, named `<video name> - poses.json`:
 }
 ```
 
-Loading it **replaces** the poses you have for the open video. **Undo** is offered for a few seconds.
+Loading it **replaces** the poses you have for the open video. Flows in the file are added, and replace flows with the same name. **Undo** is offered for a few seconds.
 
 ### Suggestions
 
@@ -151,6 +153,7 @@ Loading it shows a list with tick boxes. **Add … poses** adds the ticked ones 
 |---|---|---|---|
 | `poses` | Yes | List | The poses, in the order shown in the app |
 | `review` | No | `true` / `false` | `true` means check first. Missing means a saved copy |
+| `flows` | No | List | Your saved flows, each with a `name` and its own `poses` list in playing order. Used only in a saved copy |
 | `app` | No | Text | Shows which app made the file. Not checked |
 | `video` | No | Text | A note for you. The app does not check that it matches |
 
@@ -205,7 +208,7 @@ claude auth login
 
 ## 8. Where things are saved
 
-- **Poses** are saved automatically in the browser, for each video, by file name and size. A renamed file still finds its poses.
+- **Poses** are saved automatically in the browser, for each video, by file name **and** size together, so two videos never share poses by accident. If you rename a video, the app sees that the size is the same as before and asks whether to use the saved poses and flows.
 - **Speed and Auto pause** are remembered. Loop starts ready to repeat each time you open the app.
 - **Clearing the browser's site data deletes** the poses and, on the phone, the copied videos. Another browser starts empty. Keep a **Save copy** file as a backup.
 
@@ -242,3 +245,41 @@ claude auth login
 3. Upload the 5 files from `phone` to the GitHub repository `pavanyogi/pose-loop`, branch `main`. The site updates in a minute or two.
 
 The AI step uses a separate speech-to-text script. Its location is set by `TRANSCRIBER` in `server.py`.
+
+## 11. My flows
+
+A flow is your own short practice: only the poses you choose, in your order.
+
+**Make one**
+1. Open the video, then press **My flows** at the top.
+2. Search by name or number and tick the poses. Enter adds the first pose found. Small spelling differences are fine: `halaasana` finds Halasana.
+3. Put them in order: drag the dots (laptop), or use **↑** and **↓**. **Repeat** adds a pose once more, and **✕** takes it out.
+4. Type a name and press **Save flow**.
+
+**Sr no** is the place in your flow. **Pose** is the number in the full list.
+
+**Play one:** press **Play** beside its name. The video plays only those poses, jumps from one to the next, and stops after the last. The timeline and the time show the flow, not the whole video. Next, Previous, Loop, Auto pause and speed work as usual. **All poses** goes back to the full list.
+
+**Change one:** click its name, change it, and press **Save flow** again.
+
+Flows belong to one video and are saved in the browser with its poses. If you rename or correct a pose, the flows use the change. If you delete a pose, flows that had it still play it, with **–** as its number.
+
+## 12. Load from YouTube
+
+Use this to practise with a video without downloading it.
+
+1. Press **Load from YouTube**, paste the link, and press **Load**.
+2. Mark poses, loop them and make flows as usual.
+
+Next time, press **Load from YouTube** again: videos with saved poses are listed there, so you do not need the link.
+
+**Already marked the same video as a file?** Open the file and press **Save copy**. Then open the link and press **Load copy**. The times fit if it is the same video, not a shorter or longer cut.
+
+**What is different from a file**
+- The internet must stay on, and YouTube may show ads. The app cannot skip them.
+- A jump to another pose can take a moment, because YouTube has to load that part.
+- The fastest speed is 2×.
+- **Suggest with AI** is hidden, because it needs the video file.
+- Some videos do not play outside YouTube. The app tells you when that happens. Live streams do not work.
+
+Poses are saved in the browser under the video's YouTube ID, so two videos never share them. Only the video comes from YouTube; your poses and flows are not sent there.
