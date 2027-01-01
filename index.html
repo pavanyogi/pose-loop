@@ -36,6 +36,15 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 370px}
 #player{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--deck);color:var(--deck-ink)}
 #stage{flex:1;min-height:0;position:relative;background:#0c1412}
 video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#tube{position:absolute;inset:0;display:none}
+#tube iframe{width:100%;height:100%;border:0;display:block}
+body.yt #tube{display:block}
+body.yt #v{display:none}
+#ytLink{width:100%;padding:9px 12px}
+#ytErr{color:#a3262a;min-height:1.4em;margin:6px 0 10px}
+#ytHad{list-style:none;margin:0 0 14px;padding:0;max-height:30vh;overflow:auto}
+#ytHad button{width:100%;text-align:left;margin-bottom:6px;overflow-wrap:anywhere}
+#ytHad small{display:block;color:var(--soft)}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;background:#0c1412}
 #copy{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px;background:#0c1412}
 #copy[hidden]{display:none}
@@ -109,6 +118,51 @@ li.pose.now img.nowbar{display:block}
 #player:fullscreen #nowName{font-size:40px}
 #player:fullscreen #marking{display:none}
 
+/* my flows */
+#tabs{display:flex;gap:4px}
+#tabs button{border-color:transparent;background:transparent;color:var(--soft);font-weight:600}
+#tabs button[aria-current=page]{background:var(--mat-soft);color:var(--mat)}
+#flowPage{display:none}
+body.flows main{display:none}
+body.flows #flowPage{display:grid;flex:1;min-height:0;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+#flowPage section{display:flex;flex-direction:column;min-height:0;min-width:0;padding:16px 20px 0}
+#flowPage section+section{background:var(--panel);border-left:1px solid var(--line)}
+#flowPage h2{font:600 20px/1.2 var(--num);margin:0}
+#flowPage .head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+#flowPage .head h2{flex:1}
+#flowPage .note{color:var(--soft);margin:0}
+#flowFind{width:100%;padding:9px 12px;margin-bottom:8px}
+#flowAll,#flowItems{list-style:none;margin:0;padding:0 0 16px;overflow:auto;flex:1}
+#flowAll label{display:grid;grid-template-columns:24px 40px minmax(0,1fr) auto;align-items:center;gap:6px;padding:8px;border-radius:8px;cursor:pointer}
+#flowAll label:hover{background:#dbe3dc}
+#flowAll label:has(:checked){background:var(--mat-soft)}
+#flowAll input{width:18px;height:18px;accent-color:var(--mat);margin:0}
+.fno{font:600 16px/1.3 var(--num);color:var(--mat);font-variant-numeric:tabular-nums}
+.flen{color:var(--soft);font:14px/1.3 var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+#flowSaved{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;max-height:132px;overflow:auto;flex:none}
+#flowSaved .chip{display:flex;border:1px solid var(--line);border-radius:9px;background:#fff;overflow:hidden}
+#flowSaved .chip.cur{border-color:var(--mat);background:var(--mat-soft)}
+#flowSaved .chip button{border:0;border-radius:0;background:transparent;text-align:left}
+#flowSaved .chip button:hover{background:#e9efe9}
+#flowSaved .chip small{color:var(--soft);display:block;font-size:12px}
+#flowSaved .chip button+button{border-left:1px solid var(--line);color:var(--mat);font-weight:600}
+#flowNameRow{display:flex;gap:8px;align-items:end;margin-bottom:12px}
+#flowNameRow label{flex:1;min-width:0;display:grid;gap:3px;color:var(--soft);font-size:13px}
+#flowName{width:100%;color:var(--ink);font-size:17px;font-weight:600}
+.fgrid{display:grid;grid-template-columns:22px 44px 48px minmax(0,1fr) 64px auto;align-items:center;gap:6px;padding:5px 6px}
+#flowCols{color:var(--soft);font-size:13px;border-bottom:1px solid var(--line);flex:none}
+#flowItems li{border-top:2px solid transparent;border-radius:8px}
+#flowItems li:hover{background:#e9efe9}
+#flowItems li.over{border-top-color:var(--mat)}
+#flowItems .grip{cursor:grab;color:#8b9a93;user-select:none}
+#flowItems .nm{font-weight:600;overflow-wrap:anywhere}
+.facts{display:flex;gap:3px;justify-content:flex-end;min-width:184px}
+.facts button{padding:4px 8px;font-size:14px}
+#flowEnd{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding:12px 0;flex:none}
+#flowSum{flex:1;min-width:150px;color:var(--soft)}
+li.pose .pno{color:var(--soft);font:600 14px var(--num);margin-right:6px}
+@media(max-width:900px){body.flows{height:auto}body.flows #flowPage{display:block}#flowAll{max-height:45vh}.facts{min-width:0}.fgrid{grid-template-columns:22px 28px 34px minmax(0,1fr) auto}.fgrid .flen{display:none}}
+
 /* list */
 aside{display:flex;flex-direction:column;min-height:0;background:var(--panel);border-left:1px solid var(--line)}
 .bar{display:flex;align-items:center;gap:6px;padding:12px 14px 8px}
@@ -143,6 +197,7 @@ dialog{border:0;border-radius:14px;padding:22px 24px;width:min(560px,calc(100vw 
 dialog::backdrop{background:rgba(12,20,18,.6)}
 dialog h2{font:600 22px/1.2 var(--num);margin:0 0 6px}
 dialog p{margin:0 0 14px;color:var(--soft)}
+#sameDlg b{color:var(--ink);overflow-wrap:anywhere}
 dialog textarea{width:100%;height:150px;resize:vertical}
 dialog .opt{display:flex;gap:9px;align-items:center;margin:0 0 10px}
 dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
@@ -218,6 +273,48 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
   #auto .short{display:inline}
 }
 @media(orientation:landscape) and (max-height:500px) and (max-width:720px){#controls{gap:6px}#controls>div{gap:4px}#controls #play{min-width:58px}#controls #speeds button{padding:6px 3px}}
+/* YouTube on a phone held sideways: the controls stay below the picture, never over it */
+@media(orientation:landscape) and (max-height:500px){
+  body.ready.flows header{display:flex}
+  body.yt #player{display:flex;flex-direction:column}
+  body.yt #stage{position:relative;inset:auto;flex:1}
+  body.yt #deck{position:static;padding-top:6px;background:var(--deck)}
+  body.yt #player.idle #deck{display:none}
+}
+/* My flows with fingers, and on a narrow screen */
+@media(pointer:coarse){
+  #flowItems .grip{display:none}
+  #flowAll label{min-height:46px}
+  #flowAll input{width:24px;height:24px}
+  #flowSaved .chip button,#flowPage .head button,#flowNameRow button,#flowEnd button,#tabs button,#ytHad button,dialog .end button{min-height:44px}
+  .facts button{min-height:42px;min-width:44px}
+}
+@media(max-width:900px){
+  body.flows #flowPage{display:flex;flex-direction:column;padding:14px 14px 0;background:var(--panel)}
+  #flowPage section{display:contents}
+  #flowPage section:nth-child(2) .head{order:1}
+  #flowSaved{order:2;max-height:none}
+  #flowPage section:nth-child(1) .head{order:3}
+  #flowFind{order:4}
+  #flowAll{order:5;flex:none;max-height:40vh;padding:0;margin-bottom:18px;border:1px solid var(--line);border-radius:9px;background:var(--bg)}
+  #flowNameRow{order:6}
+  #flowCols{display:none}
+  #flowItems{order:7;flex:none;overflow:visible}
+  #flowEnd{order:8;position:sticky;bottom:0;background:var(--panel)}
+  .fgrid{grid-template-columns:22px 34px minmax(0,1fr) auto;gap:4px 8px;padding:8px 4px}
+  #flowItems li.fgrid{border-top:1px solid var(--line);border-radius:0}
+  #flowItems li .grip{display:none}
+  .fgrid .flen{display:inline}
+  .fgrid .facts{grid-column:1/-1;gap:8px}
+}
+@media(max-width:560px){
+  header{flex-wrap:wrap;gap:6px 8px}
+  header h1{flex:1}
+  #fileName{display:none}
+  #tabs{order:3;width:100%}
+  #tabs button{flex:1}
+  .wide{display:none}
+}
 @media(prefers-reduced-motion:reduce){#deck{transition:none!important}}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -225,15 +322,17 @@ dialog .end{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
 <link rel="apple-touch-icon" href="icon-192.png">
 <script>
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => { }));
-if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (!file || !copying && v.paused && performance.now() < 20000) location.reload(); }, { once: true });      // a new version arrived: use it now, unless a video is open
+if (navigator.serviceWorker?.controller) navigator.serviceWorker.addEventListener("controllerchange", () => { if (!file && !yt || !copying && !yt && v.paused && performance.now() < 20000) location.reload(); }, { once: true });      // a new version arrived: use it now, unless a video is open
 navigator.storage?.persist?.();      // ask the browser not to clear saved poses when space is short
 </script>
 </head>
 <body>
 <header>
   <h1>Pose Loop</h1>
+  <nav id="tabs" aria-label="Pages"><button id="tabPlay" aria-current="page">Practise</button><button id="tabFlows">My flows</button></nav>
   <span id="fileName">No video open</span>
   <button id="openBtn">Open video</button>
+  <button id="ytBtn" aria-label="Load from YouTube"><span class="wide">Load from </span>YouTube</button>
   <input type="file" id="file" accept="video/*,.mkv,.mov" hidden>
 </header>
 
@@ -241,6 +340,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
   <section id="player" aria-label="Player">
     <div id="stage">
       <video id="v" playsinline></video>
+      <div id="tube"></div>
       <div id="copy" hidden>
         <h2 id="copyTitle">Copying the video into the app</h2>
         <progress id="copyBar" max="100" value="0"></progress>
@@ -250,7 +350,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
       <div id="empty">
         <h2 id="emptyTitle">Open a yoga video to begin</h2>
         <p id="emptyMsg">Choose a video file from this device. Your poses are saved and come back when you open the same video again.</p>
-        <div><button class="primary" id="retryBtn" hidden>Try again</button> <button class="primary" id="openBtn2">Open video</button> <button id="logBtn2" hidden>Details</button></div>
+        <div><button class="primary" id="retryBtn" hidden>Try again</button> <button class="primary" id="openBtn2">Open video</button> <button id="ytBtn2">Load from YouTube</button> <button id="logBtn2" hidden>Details</button></div>
       </div>
     </div>
     <div id="deck">
@@ -286,7 +386,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
   </section>
 
   <aside aria-label="Poses">
-    <div class="bar"><h2 id="listTitle">Poses</h2><button id="aiBtn">Suggest with AI</button></div>
+    <div class="bar"><h2 id="listTitle">Poses</h2><button id="flowExit" hidden>All poses</button><button id="aiBtn">Suggest with AI</button></div>
     <div id="job" hidden><span id="jobMsg" role="status"></span><button id="jobCancel">Cancel</button></div>
     <p class="hint" id="hint"></p>
     <ol id="list"></ol>
@@ -298,6 +398,7 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
       <button class="quiet" id="logBtn">Details</button>
       <input type="file" id="importFile" accept=".json" hidden>
     </div>
+    <div class="foot" id="footFlow" hidden><button id="flowEdit">Edit this flow</button></div>
     <div class="foot" id="footReview" hidden>
       <button class="primary" id="acceptBtn">Add ticked poses</button>
       <button id="discardBtn">Discard</button>
@@ -305,6 +406,22 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
     </div>
   </aside>
 </main>
+
+<div id="flowPage">
+  <section aria-label="Choose poses">
+    <div class="head"><h2>Choose poses</h2><span class="note" id="flowCount"></span></div>
+    <input id="flowFind" type="search" placeholder="Search by name or number" aria-label="Search poses" autocomplete="off">
+    <ul id="flowAll"></ul>
+  </section>
+  <section aria-label="My flow">
+    <div class="head"><h2>My flows</h2><button id="flowNew">New flow</button></div>
+    <div id="flowSaved"></div>
+    <div id="flowNameRow"><label>Flow name<input id="flowName" maxlength="80" autocomplete="off"></label><button id="flowSave" class="primary">Save flow</button></div>
+    <div id="flowCols" class="fgrid"><span></span><span>Sr no</span><span>Pose</span><span>Name</span><span class="flen">Length</span><span class="facts"></span></div>
+    <ol id="flowItems"></ol>
+    <div id="flowEnd"><span id="flowSum"></span><button id="flowDelete" class="quiet">Delete flow</button><button id="flowPlay" class="primary">Play this flow</button></div>
+  </section>
+</div>
 
 <dialog id="aiDlg">
   <form method="dialog">
@@ -326,6 +443,27 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
     <p>These are kept inside the app, so they always play. Removing one frees space; the original file and your poses stay.</p>
     <ul id="shelfList"></ul>
     <div class="end"><button value="cancel">Close</button><button class="primary" id="shelfAdd" type="button">Add a video</button></div>
+  </form>
+</dialog>
+
+<dialog id="sameDlg">
+  <form method="dialog">
+    <h2>Is this the same video, renamed?</h2>
+    <p>You opened <b id="sameNew"></b>. It has exactly the same size as <b id="sameOld"></b>, which has <span id="sameHas"></span> saved.</p>
+    <p>If it is another video, choose No. The saved poses stay with the other name either way.</p>
+    <div class="end"><button value="no">No, another video</button><button class="primary" value="yes">Yes, use its poses</button></div>
+  </form>
+</dialog>
+
+<dialog id="ytDlg">
+  <form id="ytForm">
+    <h2>Load from YouTube</h2>
+    <p>Paste the link of a YouTube video. It plays from YouTube, so the internet must stay on, and YouTube may show ads.</p>
+    <input id="ytLink" placeholder="https://www.youtube.com/watch?v=…" aria-label="YouTube link" autocomplete="off" spellcheck="false">
+    <p id="ytErr" role="alert"></p>
+    <p id="ytHadTitle">With saved poses:</p>
+    <ul id="ytHad"></ul>
+    <div class="end"><button type="button" id="ytCancel">Cancel</button><button class="primary">Load</button></div>
   </form>
 </dialog>
 
@@ -354,12 +492,105 @@ navigator.storage?.persist?.();      // ask the browser not to clear saved poses
 const PHONE = document.documentElement.dataset.app === "phone";      // set by build_phone.py: no laptop behind the page
 const touch = matchMedia("(pointer:coarse)").matches;
 const $ = id => document.getElementById(id);
-const v = $("v"), MIN = 0.3, PRESETS = [0.5, 0.75, 0.9, 1, 1.1, 1.25];
+const MIN = 0.3, PRESETS = [0.5, 0.75, 0.9, 1, 1.1, 1.25];
 const newId = () => Math.random().toString(36).slice(2, 10);
 const round = t => Math.round(t * 10) / 10;
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 let file = null, title = "", fileUrl = "", key = "", ready = false;
+let yt = "";                          // the id of the YouTube video that is open, or "" for a video file
+
+/* ---------- two players: the browser's own for files, YouTube's for links ---------- */
+// "tube" behaves like a <video> element, so the rest of the app does not need to know which one plays.
+const film = $("v");
+const tube = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({
+  p: null, state: -1, want: false, started: false, seeking: false, ended: false, error: null, target: 0, since: 0, duration: 0, title: "", rate: 1,
+  say(type) { this.dispatchEvent(new Event(type)); },
+  get paused() { return !this.want; },
+  get currentTime() { return this.seeking || !this.started || !this.p ? this.target : this.p.getCurrentTime(); },
+  set currentTime(t) {
+    this.target = t; this.ended = false;
+    if (!this.p || !this.started) return this.say("seeking");      // YouTube would start to play: keep the place until Play is pressed
+    this.seeking = true; this.since = performance.now(); this.p.seekTo(t, true); this.say("seeking");
+  },
+  get playbackRate() { return this.p && this.started ? this.p.getPlaybackRate() : this.rate; },
+  set playbackRate(x) { this.rate = x; this.p?.setPlaybackRate?.(x); },
+  async play() {
+    if (!this.p) return;
+    const was = this.want; this.want = true; this.ended = false;
+    if (!this.started && this.target > 0) { this.seeking = true; this.since = performance.now(); this.p.seekTo(this.target, true); }
+    this.p.playVideo(); if (!was) this.say("play");
+  },
+  pause() { const was = this.want; this.want = false; if (this.p && this.started) this.p.pauseVideo(); if (was) this.say("pause"); },
+  close() { this.me = null; try { this.p?.destroy(); } catch { } this.p = null; this.want = this.started = this.seeking = this.ended = false; this.state = -1; this.target = this.duration = 0; this.error = null; $("tube").replaceChildren(); },
+  async open(id) {
+    this.close();
+    const me = this.me = {}, mine = f => e => { if (this.me === me) f(e); };
+    try { await tubeCode(); } catch { if (this.me === me) openFailed("YouTube could not be reached. Check the internet connection, then try again."); return; }
+    if (this.me !== me) return;
+    const box = el("div"); $("tube").replaceChildren(box);
+    let p, tried = 0;
+    const look = () => {              // the length can come a moment after the player
+      if (this.me !== me || this.p) return;
+      const d = p.getVideoData?.() || {}, n = p.getDuration?.() || 0;
+      if (d.isLive) return openFailed("This is a live stream. Only finished videos can be used.");
+      if (!n) { if (++tried > 60) return openFailed("YouTube did not load this video. Check the link and the internet connection, then try again."); return setTimeout(look, 250); }
+      this.p = p; this.duration = n; this.title = d.title || "YouTube video"; this.say("loadedmetadata");
+    };
+    p = new YT.Player(box, {
+      videoId: id, width: "100%", height: "100%", playerVars: { controls: 0, disablekb: 1, fs: 0, rel: 0, playsinline: 1, origin: location.origin },
+      events: {
+        onReady: mine(look), onStateChange: mine(e => this.changed(e.data)),
+        onError: mine(e => {
+          note("YouTube error " + e.data);
+          openFailed({ 2: "That link does not belong to a YouTube video.", 100: "This video is private or was removed from YouTube.", 101: "YouTube does not let this video play here. Its owner may not allow that, or the link may be wrong.", 150: "YouTube does not let this video play here. Its owner may not allow that, or the link may be wrong." }[e.data] || `YouTube cannot play this video here. (Detail: ${e.data})`);
+        }),
+        onAutoplayBlocked: mine(() => { this.want = false; this.say("pause"); toast("The browser did not let it start. Click the picture once."); })
+      }
+    });
+  },
+  changed(x) {
+    this.state = x; if (!this.p) return;
+    if (x === 1) {
+      if (!this.started) {
+        this.started = true; this.p.setPlaybackRate(this.rate);
+        const n = this.p.getDuration(); if (n && n !== this.duration) { this.duration = n; this.say("durationchange"); }
+      }
+      if (!this.want && this.seeking) return this.p.pauseVideo();      // a jump must not start a paused video
+      this.ended = false; if (!this.want) { this.want = true; this.say("play"); }
+      this.say("playing");
+    } else if (x === 2 && this.want && !this.seeking) { this.want = false; this.say("pause"); }      // clicked on the picture
+    else if (x === 3) this.say("waiting");
+    else if (x === 0 && !this.seeking) { this.want = false; this.ended = true; this.target = this.duration; this.say("pause"); this.say("ended"); }
+  },
+  tick() {
+    if (!this.p || !this.started) return;
+    if (this.seeking) {
+      const gone = performance.now() - this.since, near = Math.abs(this.p.getCurrentTime() - this.target) < 0.6 + gone / 1000 * this.rate;
+      if (gone < 200 || this.state === 3 || !near && gone < 6000) return;
+      this.seeking = false; this.say("seeked");
+    }
+    if (this.want) this.say("timeupdate");
+  }
+}));
+setInterval(() => tube.tick(), 100);
+let tubeReady = null;
+function tubeCode() {                 // YouTube's own player code, fetched only when a link is opened
+  return tubeReady ||= new Promise((ok, no) => {
+    window.onYouTubeIframeAPIReady = ok;
+    const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; s.onerror = no; document.head.append(s); setTimeout(no, 15000);
+  }).catch(e => { tubeReady = null; throw e; });
+}
+const v = {
+  addEventListener(type, f) { film.addEventListener(type, e => { if (!yt) f(e); }); tube.addEventListener(type, e => { if (yt) f(e); }); },
+  play: () => (yt ? tube : film).play(), pause: () => (yt ? tube : film).pause(),
+  get currentTime() { return (yt ? tube : film).currentTime; }, set currentTime(t) { (yt ? tube : film).currentTime = t; },
+  get paused() { return (yt ? tube : film).paused; }, get ended() { return (yt ? tube : film).ended; }, get seeking() { return (yt ? tube : film).seeking; },
+  get duration() { return (yt ? tube : film).duration; }, get error() { return yt ? null : film.error; },
+  setRate(x) { if (yt) tube.playbackRate = x; else film.defaultPlaybackRate = film.playbackRate = x; }
+};
+// A click on YouTube's picture moves the keyboard into it. Take it back, so Space, N and the other keys go on working.
+addEventListener("blur", () => setTimeout(() => { const a = document.activeElement; if (a && a.tagName === "IFRAME") { a.blur(); focus(); wake(); } }, 300));
 
 /* ---------- a small log, to find out what a phone does ---------- */
 const log = [];
@@ -395,18 +626,27 @@ function parseClock(text) {
 /* ---------- saving ---------- */
 function save() {
   if (!key) return;
-  try { localStorage.setItem(key, JSON.stringify({ name: title, poses, review })); }
+  try { localStorage.setItem(key, JSON.stringify({ name: title, poses, review, flows, draft, length: round(len), saved: Date.now() })); }
   catch { toast("Could not save your poses in this browser. Use “Save copy” to keep them."); }
 }
+const validFlows = list => (Array.isArray(list) ? list : []).filter(f => f && typeof f.name === "string" && Array.isArray(f.poses)).map(f => ({
+  id: typeof f.id === "string" ? f.id : newId(), of: typeof f.of === "string" ? f.of : null, name: f.name.slice(0, 80),
+  poses: f.poses.filter(p => p && typeof p.name === "string" && Number.isFinite(p.start) && Number.isFinite(p.end)).map(p => {
+    const start = clamp(p.start, 0, Math.max(0, len - MIN));
+    return { id: typeof p.id === "string" ? p.id : "", name: p.name, start, end: clamp(p.end, start + MIN, len) };
+  })
+}));
 const validList = (list, extra) => (Array.isArray(list) ? list : []).filter(p =>
   p && typeof p.name === "string" && Number.isFinite(p.start) && Number.isFinite(p.end)).map(p => {
     const start = clamp(p.start, 0, Math.max(0, len - MIN));
-    const o = { id: newId(), name: p.name, start, end: clamp(p.end, start + MIN, len) };
+    const o = { id: typeof p.id === "string" && p.id ? p.id : newId(), name: p.name, start, end: clamp(p.end, start + MIN, len) };      // the id stays, so flows still know their poses
     return extra ? { ...o, on: p.on !== false, why: String(p.why || "") } : o;
   });
 
 /* ---------- opening a video ---------- */
 // While a video is interrupted, its poses and length stay on screen, and "back" holds where to go on.
+let flows = [], draft = null, flow = null;      // saved flows, the one being put together, the one being played
+const source = () => yt || file && file.size;      // to know if a video is the same one as before
 let back = null, len = 0, busy = false, tries = 0, lastError = 0, retryTimer, drag = null;
 const usable = () => ready || !!key && len > 0;
 const now = () => drag !== null ? drag : ready ? v.currentTime : back ? back.t : 0;
@@ -416,15 +656,50 @@ function openFile(f, name) {
   if (job) return toast("Wait for the AI suggestions, or cancel them, before opening another video.");
   title = name || f.name;
   note(`Open "${title}" ${mb(f.size)} ${f.type || "no type"}, changed ${new Date(f.lastModified).toISOString()}${name ? ", from the app's own storage" : ""}`);
-  file = f; ready = busy = false; key = ""; len = 0; drag = null;
-  poses = []; review = null; activeId = editId = openStart = zoom = null;
+  freshVideo(f, "");
   if (back && back.size !== f.size) back = null;
-  tries = 0; clearTimeout(retryTimer);
-  if (fileUrl) URL.revokeObjectURL(fileUrl);
   fileUrl = URL.createObjectURL(f);
-  v.src = fileUrl;
+  film.src = fileUrl;
   $("fileName").textContent = title;
   renderAll();
+}
+function freshVideo(f, id) {          // forget the last video, file or link
+  file = f; yt = id; ready = busy = false; key = ""; len = 0; drag = null;
+  document.body.classList.toggle("yt", !!id); tube.close(); if ($("sameDlg").open) $("sameDlg").close();
+  poses = []; flows = []; draft = flow = null; review = null; activeId = editId = openStart = zoom = null;
+  tries = 0; clearTimeout(retryTimer);
+  if (fileUrl) URL.revokeObjectURL(fileUrl);
+  fileUrl = "";
+}
+function videoId(text) {              // every form of a YouTube link, or the id alone
+  text = text.trim();
+  const ok = x => /^[\w-]{11}$/.test(x || "") ? x : "";
+  if (ok(text)) return text;
+  let u; try { u = new URL(/^https?:/i.test(text) ? text : "https://" + text); } catch { return ""; }
+  const host = u.hostname.replace(/^(www|m|music)\./, ""), parts = u.pathname.split("/").filter(Boolean);
+  if (host === "youtu.be") return ok(parts[0]);
+  if (host !== "youtube.com" && host !== "youtube-nocookie.com") return "";
+  return parts[0] === "watch" ? ok(u.searchParams.get("v")) : ["shorts", "embed", "live", "v"].includes(parts[0]) ? ok(parts[1]) : "";
+}
+function openYouTube(id) {
+  if (copying) return toast("Wait for the copy to finish first.");
+  if (job) return toast("Wait for the AI suggestions, or cancel them, before opening another video.");
+  note("Open from YouTube: " + id);
+  freshVideo(null, id); back = null; title = "YouTube video";
+  film.pause(); film.removeAttribute("src"); film.load();
+  $("fileName").textContent = "Loading from YouTube"; document.body.classList.remove("ready");
+  $("emptyTitle").textContent = "Loading from YouTube"; $("emptyMsg").textContent = "This takes a few seconds."; $("retryBtn").hidden = $("logBtn2").hidden = true; $("empty").hidden = false;
+  renderAll(); tube.open(id);
+}
+function askLink() {
+  $("ytErr").textContent = ""; $("ytLink").value = "";
+  const had = Object.keys(localStorage).filter(k => /^poseloop:youtube:[\w-]{11}$/.test(k)).map(k => ({ id: k.slice(17), d: readSaved(k) }))
+    .filter(x => x.d && (x.d.poses?.length || x.d.flows?.length)).sort((a, b) => (b.d.saved || 0) - (a.d.saved || 0));
+  $("ytHad").replaceChildren(...had.map(({ id, d }) => {
+    const li = el("li"), b = btn("", () => { $("ytDlg").close(); openYouTube(id); }), n = d.poses?.length || 0, m = d.flows?.length || 0;
+    b.type = "button"; b.append(d.name, el("small", "", `${n} ${n === 1 ? "pose" : "poses"}` + (m ? `, ${m} ${m === 1 ? "flow" : "flows"}` : ""))); li.append(b); return li;
+  }));
+  $("ytHadTitle").hidden = !had.length; $("ytDlg").showModal(); $("ytLink").focus();
 }
 v.addEventListener("loadedmetadata", () => {
   if (!Number.isFinite(v.duration) || !v.duration) return openFailed();
@@ -438,30 +713,52 @@ v.addEventListener("loadedmetadata", () => {
       return;
     }
   }
-  key = `poseloop:${title}:${file.size}`;
-  if (!localStorage.getItem(key)) {   // Android may give the same video another name, so look for one of exactly this size
-    const k = Object.keys(localStorage).find(k => k.startsWith("poseloop:") && k.endsWith(":" + file.size));
-    if (k) key = k;
-  }
-  let twins = 0;
-  try {
-    const d = JSON.parse(localStorage.getItem(key) || "null");
-    if (d) { const all = validList(d.poses); poses = noTwins(all); twins = all.length - poses.length; review = d.review ? validList(d.review, true) : null; }
-  } catch { /* unreadable save: start empty */ }
+  if (yt) $("fileName").textContent = title = tube.title;
+  key = yt ? `poseloop:youtube:${yt}` : `poseloop:${title}:${file.size}`;
+  const mine = readSaved(key), twins = mine ? takeSaved(mine) : 0;
   $("empty").hidden = true; document.body.classList.add("ready");
   setSpeed(speed);
   renderAll();
   if (twins) save();
   if (poses.length) toast(`Your ${poses.length} saved poses are back.` + (twins ? ` Removed ${twins} that were in the list twice.` : ""));
   if (again && again.play) start();
-  if (!v.videoWidth) toast("Only the sound of this video can be played by this browser.");
+  if (!yt && !film.videoWidth) toast("Only the sound of this video can be played by this browser.");
+  if (!mine && !yt) askRenamed();
 });
+v.addEventListener("durationchange", () => { if (yt && ready) { len = v.duration; renderAll(); } });      // YouTube gives the exact length only when it plays
+function readSaved(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } }
+function takeSaved(d) {               // gives back how many poses were in the list twice
+  const all = validList(d.poses); poses = noTwins(all);
+  review = d.review ? validList(d.review, true) : null; flows = validFlows(d.flows); draft = validFlows([d.draft])[0] || null;
+  return all.length - poses.length;
+}
+function askRenamed() {
+  // Name and size must both match. The same size under another name is probably this video renamed, but it can be another one: ask.
+  const end = ":" + file.size, mineKey = key;
+  const found = Object.keys(localStorage).filter(k => k.startsWith("poseloop:") && k.endsWith(end) && k !== key)
+    .map(k => ({ name: k.slice(9, -end.length), d: readSaved(k) }))
+    .filter(x => x.d && (x.d.poses?.length || x.d.flows?.length) && !(Math.abs(x.d.length - len) > 1))      // another length: surely another video
+    .sort((a, b) => (b.d.saved || 0) - (a.d.saved || 0))[0];
+  if (!found) return;
+  const n = found.d.poses?.length || 0, m = found.d.flows?.length || 0;
+  $("sameNew").textContent = title; $("sameOld").textContent = found.name;
+  $("sameHas").textContent = `${n} ${n === 1 ? "pose" : "poses"}` + (m ? ` and ${m} ${m === 1 ? "flow" : "flows"}` : "");
+  $("sameDlg").returnValue = ""; $("sameDlg").showModal();
+  $("sameDlg").onclose = () => {
+    if (key !== mineKey || poses.length) return;
+    if ($("sameDlg").returnValue === "no") return save();      // do not ask about this video again
+    if ($("sameDlg").returnValue !== "yes") return;
+    takeSaved(found.d); save(); renderAll(); toast(`Your ${n} saved poses are back.`);
+  };
+}
 v.addEventListener("error", () => {
-  if (!v.getAttribute("src")) return;
+  if (!film.getAttribute("src")) return;
   note(`video error ${v.error ? v.error.code + " " + v.error.message : ""} at ${v.currentTime.toFixed(1)}`);
   if (usable()) recover(); else openFailed();
 });
-async function recover() {            // phones can interrupt a video that plays well: load it again and go on from the same place
+async function recover() {
+  if (yt) { ready = false; busy = true; $("emptyTitle").textContent = "Loading from YouTube"; $("emptyMsg").textContent = "This takes a few seconds."; $("retryBtn").hidden = true; renderState(); return tube.open(yt); }
+                                      // phones can interrupt a video that plays well: load it again and go on from the same place
   const f = file, t = Date.now(), cause = v.error ? `${v.error.code} ${v.error.message}`.trim() : ready ? "no picture for 6 seconds" : "it did not load";
   if (ready) back = { t: v.currentTime, play: !v.paused, size: f.size };
   tries = t - lastError > 20000 ? 1 : tries + 1; lastError = t; ready = false; busy = true;
@@ -479,36 +776,42 @@ async function recover() {            // phones can interrupt a video that plays
   const reload = () => {
     if (file !== f || ready || !busy) return;
     if (document.hidden) return document.addEventListener("visibilitychange", reload, { once: true });
-    URL.revokeObjectURL(fileUrl); fileUrl = URL.createObjectURL(f); v.src = fileUrl; v.load();
+    URL.revokeObjectURL(fileUrl); fileUrl = URL.createObjectURL(f); film.src = fileUrl; film.load();
     retryTimer = setTimeout(recover, 10000);      // nothing came: try once more
   };
   retryTimer = setTimeout(reload, 250 * tries);
 }
 function seekTo(t, play) {            // also brings back a video that stopped
   if (ready) { v.currentTime = t; if (play) start(); return; }
-  back = { t, play: play || !!back && back.play, size: file.size };
+  back = { t, play: play || !!back && back.play, size: source() };
   if (!busy) { tries = 0; lastError = 0; recover(); }
   renderState();
 }
 let still = 0, stillAt = -1;            // a phone's player can freeze without reporting an error
 setInterval(() => {
   const t = v.currentTime;
-  still = ready && !v.paused && !v.ended && !document.hidden && drag === null && t === stillAt ? still + 1 : 0;
+  still = !yt && ready && !v.paused && !v.ended && !document.hidden && drag === null && t === stillAt ? still + 1 : 0;
   stillAt = t;
   if (still >= 6) { still = 0; recover(); }
 }, 1000);
 function openFailed(message) {        // the key is kept, so changes to the poses are still saved
+  if (yt && ready) back = { t: v.currentTime, play: !v.paused, size: yt };      // Try again goes on from here
+  if (yt && !key) $("fileName").textContent = "No video open";
   ready = busy = false; clearTimeout(retryTimer); if (!key) document.body.classList.remove("ready");
   $("empty").hidden = false;
   note("Stopped: " + (message || "cannot play this file"));
-  activeId = null; v.pause(); $("logBtn2").hidden = false; $("retryBtn").hidden = !key;
+  if (!flow) activeId = null; v.pause(); $("logBtn2").hidden = false; $("retryBtn").hidden = !key;
   $("emptyTitle").textContent = key ? "The video stopped" : "This video did not open";
   $("emptyMsg").textContent = message || "This browser cannot play that file. Try it in Chrome or Edge, or convert it to MP4 (H.264) first." + (v.error ? ` (Detail: ${v.error.code} ${v.error.message})` : "");
   renderAll();
 }
 
 /* ---------- playing and looping ---------- */
-const items = () => review || poses;
+const items = () => review || (flow ? flow.poses : poses);
+// The timeline shows the whole video, or while a flow plays, only its poses, one after the other.
+const total = () => flow ? flow.length : len;
+const from = p => flow ? p.at : p.start;
+const pos = () => { const p = flow && drag === null && active(); return p ? p.at + clamp(now() - p.start, 0, p.end - p.start) : now(); };
 const active = () => items().find(p => p.id === activeId) || null;
 const poseAt = t => items().reduce((a, q) => t >= q.start && t < q.end && (!a || q.start > a.start) ? q : a, null);
 let loop = true;                      // on: a chosen pose repeats. Off: the video plays on, and the selection moves along with it
@@ -518,7 +821,10 @@ function toggleAuto() {
   try { localStorage.setItem("poseloop-autopause", autoPause ? "1" : "0"); } catch { }
   renderState();
 }
-function pauseAtEnd(p) { rest = p.id; v.pause(); renderState(); }
+function pauseAtEnd(p) {
+  rest = p.id; v.pause(); renderState();
+  if (flow && !loop && p === flow.poses.at(-1)) toast(`“${flow.name}” is finished. Press Play to start it again.`);
+}
 v.addEventListener("seeking", () => { rest = null; });
 function toggleLoop() {               // the button is lit only while a pose really repeats
   if (!usable()) return;
@@ -534,11 +840,12 @@ function toggleLoop() {               // the button is lit only while a pose rea
   renderState();
 }
 function start() { v.play().catch(() => {}); }
-function loopPose(p) {
+function loopPose(p, already) {
   if (!p || !usable()) return;
   openStart = null;
   activeId = p.id;
-  seekTo(p.start, true); renderState(); reveal();
+  if (already) rest = null; else seekTo(p.start, true);
+  renderState(); reveal();
   const li = document.querySelector("li.pose.on"), box = $("list");      // scroll the list only, never the page
   if (li) {
     const a = li.getBoundingClientRect(), b = box.getBoundingClientRect();
@@ -549,7 +856,7 @@ function loopPose(p) {
 function stop() {
   v.pause();
   const p = active();
-  activeId = null;
+  if (flow) loop = false; else activeId = null;
   if (back) { back.play = false; if (p) back.t = p.start; }
   else if (p) v.currentTime = p.start;
   renderState();
@@ -561,26 +868,44 @@ function step(d) {
   const byTime = [...list].sort((a, b) => a.start - b.start), t = now();
   loopPose(d > 0 ? byTime.find(p => p.end > t) || byTime[0] : byTime.filter(p => p.start <= t).pop() || byTime[0]);
 }
+function advance(p) {                 // the next pose of the flow, and after the last one a stop
+  const q = flow.poses[flow.poses.indexOf(p) + 1] || (rest === p.id ? flow.poses[0] : null);
+  if (!q) return pauseAtEnd(p);
+  loopPose(q, ready && !v.paused && Math.abs(q.start - v.currentTime) < 0.15);      // it follows on in the video too: no jump
+}
 function toggle() {
+  const r = flow && !loop && ready && v.paused && active();
+  if (r && rest === r.id) return advance(r);
   if (ready) v.paused ? start() : v.pause();
   else if (busy && back) { back.play = !back.play; renderState(); }
   else if (usable()) seekTo(now(), true);
 }
 function goTo(t, play) {            // a free jump: leaving the pose ends its loop
   if (!usable()) return;
-  t = clamp(t, 0, len);
+  t = clamp(t, 0, total());
+  if (flow) {
+    const q = flow.poses.findLast(x => x.at <= t) || flow.poses[0];
+    activeId = q.id; seekTo(Math.min(q.start + t - q.at, q.end - 0.1), play); return renderState();
+  }
   const p = active();
   if (p && (t < p.start || t >= p.end)) activeId = null;
   seekTo(t, play); renderState();
 }
 function skip(d) {            // arrow keys stay inside the pose being looped
   if (!usable()) return;
+  if (flow && !loop) return goTo(pos() + d);
   const p = loop && active();
   if (!loop) activeId = null;         // a jump out of a pose is not its end
   seekTo(p ? clamp(now() + d, p.start, p.end - 0.1) : clamp(now() + d, 0, len));
 }
 function keepLoop() {
   const p = active();
+  if (flow && !loop) {
+    if (!p || !ready || drag !== null || v.seeking || v.paused) return;
+    if (v.currentTime >= p.end - 0.03) autoPause && rest !== p.id ? pauseAtEnd(p) : advance(p);
+    else if (v.currentTime < p.start - 0.3) v.currentTime = p.start;
+    return;
+  }
   if (autoPause && loop && !p && ready && !v.paused && openStart === null) loop = false;      // nothing repeats: move along with the poses, to know where each one ends
   if (!loop) {
     if (!ready || drag !== null || v.seeking || openStart !== null) return;
@@ -597,7 +922,7 @@ function keepLoop() {
   }
 }
 v.addEventListener("timeupdate", keepLoop);       // still loops when the tab is in the background
-v.addEventListener("ended", () => { const p = active(); if (p && loop && !autoPause) { v.currentTime = p.start; start(); } });
+v.addEventListener("ended", () => { const p = active(); if (p && loop && !autoPause) { v.currentTime = p.start; start(); } else if (p && flow && !loop) autoPause ? pauseAtEnd(p) : advance(p); });
 v.addEventListener("play", renderState);
 v.addEventListener("pause", renderState);
 const sideways = matchMedia("(orientation:landscape) and (max-height:500px)");
@@ -616,11 +941,17 @@ $("deck").addEventListener("scroll", wake, true);
 document.addEventListener("keydown", wake);
 $("more").onclick = () => { const on = $("player").classList.toggle("more"); $("more").setAttribute("aria-expanded", on); $("more").textContent = on ? "Less" : "More"; };
 
+let rateTimer;
+function checkRate() {                // YouTube does not offer every speed: show the one it really plays at
+  const x = Math.round(tube.playbackRate * 100) / 100;
+  if (!yt || !ready || !tube.started || !x || x === speed) return;
+  const asked = speed; setSpeed(x); toast(`YouTube cannot play at ${asked}×. It plays at ${x}×.`);
+}
 let speed = clamp(Number(localStorage.getItem("poseloop-speed")) || 1, 0.25, 3);
 function setSpeed(s) {
   if (!Number.isFinite(s) || s <= 0) s = speed;
   speed = clamp(Math.round(s * 100) / 100, 0.25, 3);
-  v.defaultPlaybackRate = v.playbackRate = speed;
+  v.setRate(speed); clearTimeout(rateTimer); if (yt && ready) rateTimer = setTimeout(checkRate, 1000);
   try { localStorage.setItem("poseloop-speed", speed); } catch { }
   $("speed").value = speed;
   [...$("speeds").children].forEach((b, i) => {
@@ -647,10 +978,10 @@ function jumpToTyped() {
   if (!text) return closeTime();
   const t = parseClock(/^\d{3,6}$/.test(text) ? colons(text) : text);
   if (!Number.isFinite(t)) return toast("Write the time like 12:30 or 1:05:30.");
-  if (len && t >= len) return toast(`This video ends at ${clock(len)}.`);
+  if (len && t >= total()) return toast(`This ${flow ? "flow" : "video"} ends at ${clock(total())}.`);
   const looping = loop && !!active();
   closeTime(); goTo(t, true);
-  const p = looping && poseAt(t);
+  const p = looping && !flow && poseAt(t);
   if (p) activeId = p.id;             // Loop stays on, now for the pose at that time
   renderState(); reveal();
 }
@@ -678,7 +1009,7 @@ function closeOpen() {
   return true;
 }
 function markStart() {
-  if (!ready || review) return;
+  if (!ready || review || flow) return;
   if (openStart !== null && !closeOpen()) return;   // one press ends a pose and starts the next
   activeId = null;
   openStart = round(v.currentTime);
@@ -725,7 +1056,8 @@ function row(p, i) {
   const li = el("li", "pose"); li.dataset.id = p.id;
   const bar = el("img", "nowbar"); bar.alt = ""; bar.draggable = false; bar.src = BAR; li.append(bar);
   const r = el("div", "row");
-  if (review) {
+  if (flow && !review) { }            // played in the order of the flow: nothing to change here
+  else if (review) {
     const c = el("input"); c.type = "checkbox"; c.checked = p.on; c.setAttribute("aria-label", "Add " + p.name);
     c.onchange = () => { p.on = c.checked; save(); renderState(); };
     r.append(c);
@@ -743,9 +1075,11 @@ function row(p, i) {
     };
   }
   const b = el("button", "play"); b.type = "button"; b.title = "Play this pose"; b.onclick = () => loopPose(p);
-  b.append(el("span", "no", i + 1), el("span", "nm", p.name), el("span", "tm", span(p)));
+  const nm = el("span", "nm", p.name); if (flow && !review) nm.prepend(el("span", "pno", p.no));
+  b.append(el("span", "no", i + 1), nm, el("span", "tm", span(p)));
   if (p.why) b.append(el("span", "why", p.why));
-  r.append(b, btn(editId === p.id ? "Close" : "Edit", () => { editId = editId === p.id ? null : p.id; renderList(); if (editId && !touch) document.querySelector(".edit input").select(); }));
+  r.append(b);
+  if (!flow || review) r.append(btn(editId === p.id ? "Close" : "Edit", () => { editId = editId === p.id ? null : p.id; renderList(); if (editId && !touch) document.querySelector(".edit input").select(); }));
   li.append(r);
   if (editId === p.id) li.append(editor(p, i));
   return li;
@@ -783,8 +1117,9 @@ function refresh(p, typing) {     // update one row in place, so a click that en
 }
 function renderList() {
   $("list").replaceChildren(...items().map(row));
-  $("listTitle").textContent = review ? "Check the suggestions" : "Poses";
-  $("aiBtn").hidden = !!review || PHONE; $("footPoses").hidden = !!review; $("footReview").hidden = !review;
+  $("listTitle").textContent = review ? "Check the suggestions" : flow ? flow.name : "Poses";
+  const inFlow = !!flow && !review; $("flowExit").hidden = $("footFlow").hidden = !inFlow;
+  $("aiBtn").hidden = !!review || PHONE || inFlow || !!yt; $("footPoses").hidden = !!review || inFlow; $("footReview").hidden = !review;
   const h = $("hint");
   if (review) h.textContent = "Click one to watch it loop. Fix names and times with Edit, and untick what you don’t want.";
   else if (!usable()) h.textContent = "Open a video, then mark its poses here.";
@@ -802,7 +1137,7 @@ function renderLane() {
     const b = btn("", () => loopPose(p), `${p.name}, ${span(p)}`);
     b.append(el("b", "", i + 1), el("span", "", p.name));
     b.dataset.id = p.id; b.className = review ? "sug" : ""; b.tabIndex = -1;
-    b.style.left = 100 * p.start / len + "%"; b.style.width = `calc(${100 * (p.end - p.start) / len}% - 1px)`;
+    b.style.left = 100 * from(p) / total() + "%"; b.style.width = `calc(${100 * (p.end - p.start) / total()}% - 1px)`;
     lane.append(b);
   });
   if (openStart !== null) { const o = el("div", "open"); o.id = "openBlock"; o.style.left = 100 * openStart / len + "%"; lane.append(o); }
@@ -812,10 +1147,10 @@ function renderLane() {
 let zoom = null;              // null: decide by itself, true or false: chosen with the button
 let holdFollow = 0, lastT = -1;
 function fitLane() {
-  const tape = $("tape"), w = tape.clientWidth, d = len;
+  const tape = $("tape"), w = tape.clientWidth, d = total();
   const sizes = items().map(p => p.end - p.start).sort((a, b) => a - b);
   const small = sizes.filter(x => w * x / d < 24).length;
-  const crowded = d > 0 && w > 0 && small >= 3 && small > sizes.length / 4;
+  const crowded = d > 0 && w > 0 && (!!flow || small >= 3 && small > sizes.length / 4);
   const big = d > 0 && sizes.length > 0 && (zoom ?? crowded), was = tape.classList.contains("big");
   tape.classList.toggle("big", big);
   // Wide enough for the shorter poses (the shortest tenth is ignored, it may be a slip of the key).
@@ -830,8 +1165,8 @@ function fitLane() {
 function reveal(smooth = true) {      // bring the looping pose, or else the playhead, to the middle
   const tape = $("tape");
   if (!tape.classList.contains("big")) return;
-  const k = $("strip").offsetWidth / len, p = active(), w = tape.clientWidth;
-  const mid = p && (p.end - p.start) * k < w ? (p.start + p.end) / 2 : (p ? p.start : v.currentTime) + w * 0.4 / k;
+  const k = $("strip").offsetWidth / total(), p = active(), w = tape.clientWidth;
+  const mid = p && (p.end - p.start) * k < w ? from(p) + (p.end - p.start) / 2 : (p ? from(p) : v.currentTime) + w * 0.4 / k;
   holdFollow = performance.now() + 700;
   tape.scrollTo({ left: mid * k - w / 2, behavior: smooth && !matchMedia("(prefers-reduced-motion:reduce)").matches ? "smooth" : "instant" });
 }
@@ -840,7 +1175,7 @@ function follow(t) {                  // keep the playhead in view while it move
   lastT = t;
   const tape = $("tape");
   if (performance.now() < holdFollow || !tape.classList.contains("big") || $("track").matches(":active")) return;
-  const x = $("strip").offsetWidth * t / len - tape.scrollLeft, w = tape.clientWidth;
+  const x = $("strip").offsetWidth * t / total() - tape.scrollLeft, w = tape.clientWidth;
   if (x < 0 || x > w - 12) tape.scrollLeft += x - w * 0.2;
 }
 $("zoom").onclick = () => { zoom = !$("tape").classList.contains("big"); fitLane(); };
@@ -858,7 +1193,7 @@ let nowId = null;
 function showNow(t, d) {              // frame the pose that is playing: the looping one, or the one at the playhead
   const p = active() || (d ? poseAt(t) : null);
   const ring = $("ring"); ring.hidden = !p;
-  if (p) { ring.style.left = 100 * p.start / d + "%"; ring.style.width = `calc(${100 * (p.end - p.start) / d}% - 1px)`; }
+  if (p) { ring.style.left = 100 * from(p) / d + "%"; ring.style.width = `calc(${100 * (p.end - p.start) / d}% - 1px)`; }
   const id = p ? p.id : null, li = id && document.querySelector(`li.pose[data-id="${id}"]`);
   if (id === nowId && (!li || li.classList.contains("now"))) return;
   nowId = id;
@@ -878,7 +1213,7 @@ function renderState() {
   $("loop").classList.toggle("sel", !!p && loop); $("loop").setAttribute("aria-pressed", !!p && loop);
   $("prev").disabled = !usable() || !list.length || i === 0;
   $("next").disabled = !usable() || !list.length || (i >= 0 && i === list.length - 1);
-  $("markStart").disabled = !ready || !!review;
+  $("markStart").disabled = !ready || !!review || !!flow;
   $("markStart").textContent = openStart !== null ? "Mark next start" : "Mark start";
   $("markEnd").disabled = !ready || openStart === null;
   $("markStart").classList.toggle("sel", openStart !== null);
@@ -887,11 +1222,11 @@ function renderState() {
   for (const id of ["pasteBtn", "importBtn"]) $(id).disabled = !ready;
   if (review) { const n = review.filter(q => q.on).length; $("acceptBtn").textContent = `Add ${n} ${n === 1 ? "pose" : "poses"}`; $("acceptBtn").disabled = !n; }
 }
-function renderAll() { renderList(); renderLane(); }
+function renderAll() { renderList(); renderLane(); if (document.body.classList.contains("flows")) renderFlows(); }
 
 (function frame() {
   keepLoop();
-  const d = len, t = now(), pct = d ? 100 * t / d + "%" : "0%";
+  const d = total(), t = pos(), pct = d ? 100 * t / d + "%" : "0%";
   $("head").style.left = $("done").style.width = pct;
   const text = clock(t);
   if ($("counter").dataset.t !== text + d) {
@@ -915,7 +1250,7 @@ function toast(text, action, fn) {
 
 /* ---------- suggestions: review, paste, AI ---------- */
 function startReview(list) {
-  v.pause(); activeId = editId = openStart = null;
+  v.pause(); activeId = editId = openStart = flow = null; showPage(false);
   review = validList(list, true); save(); renderAll();
 }
 function endReview() { v.pause(); activeId = editId = null; review = null; save(); renderAll(); }
@@ -1002,8 +1337,8 @@ $("jobCancel").onclick = () => { const id = job?.id; endJob("Cancelled."); if (i
 
 /* ---------- copies ---------- */
 $("exportBtn").onclick = () => {
-  const a = el("a"), url = URL.createObjectURL(new Blob([JSON.stringify({ app: "pose-loop", video: title, poses: poses.map(({ name, start, end }) => ({ name, start, end })) }, null, 2)], { type: "application/json" }));
-  a.href = url; a.download = title.replace(/\.[^.]+$/, "") + " - poses.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const a = el("a"), url = URL.createObjectURL(new Blob([JSON.stringify({ app: "pose-loop", video: title, poses: poses.map(plain), flows: flows.length ? flows.map(f => ({ name: f.name, poses: f.poses.map(it => plain(poseOf(it) || it)) })) : undefined }, null, 2)], { type: "application/json" }));
+  a.href = url; a.download = (yt ? title.replace(/[\\/:*?"<>|]+/g, " ").replace(/ +/g, " ").trim() : title.replace(/\.[^.]+$/, "")) + " - poses.json"; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = async e => {
@@ -1016,10 +1351,147 @@ $("importFile").onchange = async e => {
     startReview(list);
     return toast(`${list.length} poses suggested. Check them before adding.`);
   }
-  const old = poses; stop(); poses = list; editId = null; save(); renderAll();
-  toast(`Loaded ${list.length} poses.`, old.length ? "Undo" : "", () => { poses = old; save(); renderAll(); });
+  const old = poses, oldFlows = flows, more = validFlows(d.flows).map(g => ({ ...g, id: flows.find(f => f.name === g.name)?.id || newId() })); stop(); poses = list; editId = null;
+  flows = [...flows.filter(f => !more.some(g => g.name === f.name)), ...more]; save(); renderAll();
+  toast(`Loaded ${list.length} poses${more.length ? ` and ${more.length} ${more.length === 1 ? "flow" : "flows"}` : ""}.`, old.length ? "Undo" : "", () => { poses = old; flows = oldFlows; flow = null; save(); renderAll(); });
 };
 $("sortBtn").onclick = () => { poses.sort((a, b) => a.start - b.start); save(); renderAll(); };
+
+/* ---------- my flows ---------- */
+const plain = ({ name, start, end }) => ({ name, start, end });
+// A flow remembers each pose by its id. After Load copy the ids are new: then the same pose, or the same name at the same place.
+const poseOf = it => poses.find(p => it.id && p.id === it.id) || poses.find(p => same(p, it)) || poses.find(p => p.name === it.name && p.start < it.end && p.end > it.start) || null;
+const lasts = list => list.reduce((sum, it) => { const p = poseOf(it) || it; return sum + p.end - p.start; }, 0);
+const short = t => clock(Math.round(t)).replace(/\.0$/, "");
+const countOf = n => `${n} ${n === 1 ? "pose" : "poses"}`;
+const savedOf = d => d && flows.find(f => f.id === d.of) || null;
+function dirty() {
+  if (!draft) return false;
+  const f = savedOf(draft), key = x => JSON.stringify([x.name.trim(), x.poses.map(it => poseOf(it)?.id || it)]);
+  return f ? key(f) !== key(draft) : draft.poses.length > 0;
+}
+function freshDraft() {
+  let n = 1; while (flows.some(f => f.name === "My custom flow " + n)) n++;
+  return { id: newId(), of: null, name: "My custom flow " + n, poses: [] };
+}
+function setDraft(d) {                // another flow on the page; what was not saved can come back
+  const old = dirty() ? draft : null;
+  draft = d; save(); renderFlows();
+  if (old) toast(`“${old.name}” had changes that were not saved.`, "Bring back", () => { draft = old; save(); renderFlows(); });
+}
+const openFlow = f => setDraft({ id: newId(), of: f.id, name: f.name, poses: f.poses.map(it => ({ ...it })) });
+function showPage(on) {
+  if (on === document.body.classList.contains("flows")) return;
+  document.body.classList.toggle("flows", on); scrollTo(0, 0);
+  $("tabPlay").toggleAttribute("aria-current", false); $("tabFlows").toggleAttribute("aria-current", false);
+  $(on ? "tabFlows" : "tabPlay").setAttribute("aria-current", "page");
+  if (on) { if (ready) v.pause(); else if (back) back.play = false; renderFlows(); if (!touch) $("flowFind").focus(); }
+}
+// Spelling of pose names differs (Vajraasana, Viprit Karni), so a second try compares only the consonants.
+const letters = x => x.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, "");
+const bones = x => letters(x).replace(/w/g, "v").replace(/ck|q/g, "k").replace(/c(?!h)/g, "k").replace(/ch/g, "c").replace(/([a-z])h/g, "$1").replace(/[aeiouy ]/g, "").replace(/m(?=[bp])/g, "n").replace(/(.)\1+/g, "$1");
+function findPoses(text) {
+  const words = letters(text).split(" ").filter(Boolean), all = poses.map((p, i) => ({ p, no: i + 1 }));
+  if (!words.length) return all;
+  const hit = all.filter(x => words.every(w => /^\d+$/.test(w) ? String(x.no).startsWith(w) : letters(x.p.name).includes(w)));
+  const b = bones(text);
+  return hit.length || b.length < 2 ? hit : all.filter(x => bones(x.p.name).includes(b));
+}
+function renderFinder() {
+  const found = findPoses($("flowFind").value), box = $("flowAll");
+  $("flowCount").textContent = $("flowFind").value.trim() ? `${found.length} of ${poses.length}` : poses.length ? countOf(poses.length) : "";
+  box.replaceChildren(...found.map(({ p, no }) => {
+    const li = el("li"), l = el("label"), c = el("input"); c.type = "checkbox"; c.dataset.id = p.id;
+    c.onchange = () => pickPose(p, c.checked);
+    l.append(c, el("span", "fno", no), el("span", "", p.name), el("span", "flen", short(p.end - p.start))); li.append(l); return li;
+  }));
+  if (!found.length) box.append(el("li", "note", !usable() ? "Open a video first. Its poses appear here." : !poses.length ? "This video has no poses yet. Mark them or press Load copy on the Practise page." : "No pose has that name. Try fewer letters."));
+  showTicks();
+}
+function showTicks() {
+  const inside = new Set((draft ? draft.poses : []).map(it => poseOf(it)?.id));
+  $("flowAll").querySelectorAll("input").forEach(c => c.checked = inside.has(c.dataset.id));
+}
+function changeFlow() { save(); renderDraft(); showTicks(); }
+function pickPose(p, on) {
+  const old = draft.poses;
+  if (on) { draft.poses = [...old, { id: p.id, ...plain(p) }]; changeFlow(); $("flowItems").scrollTop = 1e6; return; }
+  draft.poses = old.filter(it => poseOf(it) !== p); changeFlow();
+}
+function moveItem(i, to) {
+  if (to < 0 || to >= draft.poses.length || to === i) return;
+  const [it] = draft.poses.splice(i, 1); draft.poses.splice(to, 0, it); changeFlow();
+}
+function flowRow(it, i) {
+  const p = poseOf(it), li = el("li", "fgrid"), g = el("span", "grip", "⠿"), acts = el("span", "facts"), name = (p || it).name;
+  g.title = "Drag to reorder"; g.draggable = true;
+  g.ondragstart = e => { e.dataTransfer.setData("text/flow", i); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(li, 10, 10); };
+  li.ondragover = e => { if (e.dataTransfer.types.includes("text/flow")) { e.preventDefault(); li.classList.add("over"); } };
+  li.ondragleave = () => li.classList.remove("over");
+  li.ondrop = e => { const a = e.dataTransfer.getData("text/flow"); if (a === "") return; e.preventDefault(); li.classList.remove("over"); moveItem(+a, +a < i ? i - 1 : i); };
+  const go = d => () => { moveItem(i, i + d); const b = $("flowItems").children[i + d]?.querySelectorAll(".facts button")[d < 0 ? 0 : 1]; b?.disabled ? b.parentNode.querySelector("button:not(:disabled)").focus() : b?.focus(); };
+  const up = btn("↑", go(-1), `Move ${name} up`), dn = btn("↓", go(1), `Move ${name} down`);
+  up.disabled = !i; dn.disabled = i === draft.poses.length - 1;
+  acts.append(up, dn, btn("Repeat", () => { draft.poses.splice(i + 1, 0, { ...it }); changeFlow(); }, `Add ${name} once more`),
+    btn("✕", () => { draft.poses.splice(i, 1); changeFlow(); }, `Take ${name} out of the flow`));
+  li.append(g, el("span", "", i + 1), el("span", "fno", p ? poses.indexOf(p) + 1 : "–"), el("span", "nm", name), el("span", "flen", short((p || it).end - (p || it).start)), acts);
+  return li;
+}
+function renderDraft() {
+  const n = draft.poses.length, f = savedOf(draft), d = dirty();
+  if (document.activeElement !== $("flowName")) $("flowName").value = draft.name;
+  $("flowItems").replaceChildren(...draft.poses.map(flowRow));
+  if (!n) $("flowItems").append(el("li", "note", "Tick poses on the left. They come here in the order you tick them."));
+  $("flowCols").hidden = !n;
+  $("flowSum").textContent = n ? `${countOf(n)}, ${short(lasts(draft.poses))}${d ? ", not saved yet" : ", saved"}` : "";
+  $("flowSave").disabled = !n || !d || !usable(); $("flowPlay").disabled = !n || !usable(); $("flowDelete").hidden = !f;
+  $("flowSaved").replaceChildren(...flows.map(x => {
+    const chip = el("span", "chip" + (x === f ? " cur" : "")), b = btn("", () => openFlow(x), `Open ${x.name}`);
+    b.append(x.name, el("small", "", `${countOf(x.poses.length)}, ${short(lasts(x.poses))}`));
+    chip.append(b, btn("Play", () => playFlow(x), `Play ${x.name}`)); return chip;
+  }));
+  if (!flows.length) $("flowSaved").append(el("span", "note", "Your saved flows will be listed here."));
+}
+function renderFlows() { if (!draft) draft = freshDraft(); $("flowName").disabled = $("flowNew").disabled = !usable(); renderFinder(); renderDraft(); }
+function playFlow(f) {
+  if (!f.poses.length || !usable()) return;
+  if (review) return toast("Finish checking the suggested poses on the Practise page first.");
+  let at = 0;
+  const list = f.poses.map(it => {
+    const p = poseOf(it), q = { id: newId(), no: p ? poses.indexOf(p) + 1 : "–", ...plain(p || it), at }; at += q.end - q.start; return q;
+  });
+  flow = { name: f.name.trim() || "My flow", poses: list, length: at, draft: f === draft ? null : f };
+  loop = false; editId = null; zoom = null; openStart = null; activeId = list[0].id;
+  showPage(false); renderAll(); loopPose(list[0]);
+}
+$("tabPlay").onclick = () => showPage(false);
+$("tabFlows").onclick = () => showPage(true);
+$("flowExit").onclick = () => { if (ready) v.pause(); flow = null; activeId = null; loop = true; zoom = null; renderAll(); };
+$("flowEdit").onclick = () => { const f = flow.draft; if (f && flows.includes(f) && draft?.of !== f.id) openFlow(f); showPage(true); };
+$("flowFind").oninput = renderFinder;
+$("flowFind").onkeydown = e => {      // Enter adds the first pose found, so a flow can be typed
+  if (e.key !== "Enter" || !e.target.value.trim()) return;
+  const x = findPoses(e.target.value)[0]; if (!x) return;
+  e.target.value = ""; renderFinder();
+  if (draft.poses.some(it => poseOf(it) === x.p)) toast(`${x.p.name} is already in the flow.`); else pickPose(x.p, true);
+};
+$("flowName").oninput = e => { draft.name = e.target.value; save(); renderDraft(); };
+$("flowName").onkeydown = e => { if (e.key === "Enter") $("flowSave").click(); };
+$("flowNew").onclick = () => { setDraft(freshDraft()); if (!touch) $("flowFind").focus(); };
+$("flowPlay").onclick = () => playFlow(draft);
+$("flowSave").onclick = () => {
+  const name = draft.name.trim(), f = savedOf(draft);
+  if (!name) { toast("Give the flow a name first."); return $("flowName").focus(); }
+  if (flows.some(x => x !== f && x.name.toLowerCase() === name.toLowerCase())) { toast(`You already have a flow called “${name}”. Choose another name.`); return $("flowName").focus(); }
+  const done = { id: f ? f.id : newId(), of: null, name, poses: draft.poses.map(it => { const p = poseOf(it); return p ? { id: p.id, ...plain(p) } : { ...it }; }) };
+  f ? flows[flows.indexOf(f)] = done : flows.push(done);
+  draft.of = done.id; draft.name = name; changeFlow(); toast(`Saved “${name}”.`);
+};
+$("flowDelete").onclick = () => {
+  const f = savedOf(draft), i = flows.indexOf(f), old = draft; if (!f) return;
+  flows.splice(i, 1); draft = freshDraft(); save(); renderFlows();
+  toast(`Deleted “${f.name}”.`, "Undo", () => { flows.splice(i, 0, f); draft = old; save(); renderFlows(); });
+};
 
 /* ---------- buttons, mouse, keys ---------- */
 /* ---------- videos kept inside the phone app ---------- */
@@ -1039,6 +1511,15 @@ async function openStored(id) {
   it.when = Date.now(); setShelf(o); openFile(f, it.name);
   return true;
 }
+async function sameVideo(a, b, sameName) {      // equal size: compare five small parts
+  try {
+    for (const k of [0, 0.25, 0.5, 0.75, 1]) {
+      const at = Math.floor(Math.max(0, a.size - 65536) * k), [x, y] = await Promise.all([a, b].map(f => f.slice(at, at + 65536).arrayBuffer().then(d => new Uint8Array(d))));
+      if (x.length !== y.length || x.some((n, i) => n !== y[i])) return false;
+    }
+    return true;
+  } catch (e) { note("Comparing failed. " + why(e)); return sameName; }
+}
 const isVideo = f => /^video\//.test(f.type) || /\.(mp4|m4v|mov|mkv|webm|3gp|avi|ts)$/i.test(f.name);
 async function pick(f, handle) {
   if (!f) return;
@@ -1050,8 +1531,13 @@ async function pick(f, handle) {
     return copying.again({ f, handle });
   }
   if (!isVideo(f)) return toast("That is not a video. Choose an MP4 file.");
-  const id = f.size + "." + (/\.([a-z0-9]{2,4})$/i.exec(f.name)?.[1] || "mp4").toLowerCase();
-  if (shelf()[id] && await openStored(id)) return;
+  for (const [k, it] of Object.entries(shelf())) if (it.size === f.size) {
+    const g = await stored(k, it.size);
+    if (g && await sameVideo(f, g, f.name === it.name)) { if (await openStored(k)) return; }
+  }
+  const ext = "." + (/\.([a-z0-9]{2,4})$/i.exec(f.name)?.[1] || "mp4").toLowerCase();
+  let id = f.size + ext;
+  for (let n = 2; shelf()[id] && await stored(id, f.size); n++) id = f.size + "-" + n + ext;      // another video of the same size
   let name = f.name;
   const size = f.size, me = copying = { skip: false, again: null, size };
   let w = null, dir = null, at = 0, lock = null, spent = 0;
@@ -1119,8 +1605,8 @@ $("copySkip").onclick = () => { if (!copying) return; copying.skip = true; if (c
 $("copyAgain").onclick = () => browse();
 function closeVideo() {
   file = null; title = ""; key = ""; len = 0; ready = busy = false; back = null; clearTimeout(retryTimer);
-  poses = []; review = null; activeId = editId = openStart = zoom = null;
-  v.removeAttribute("src"); v.load(); if (fileUrl) URL.revokeObjectURL(fileUrl); fileUrl = "";
+  poses = []; flows = []; draft = flow = null; review = null; activeId = editId = openStart = zoom = null;
+  yt = ""; document.body.classList.remove("yt"); tube.close(); film.removeAttribute("src"); film.load(); if (fileUrl) URL.revokeObjectURL(fileUrl); fileUrl = "";
   $("fileName").textContent = "No video open"; $("emptyTitle").textContent = "Open a yoga video to begin"; $("emptyMsg").textContent = "Choose a video file from this device.";
   $("retryBtn").hidden = true; $("empty").hidden = false; document.body.classList.remove("ready"); renderAll();
 }
@@ -1147,6 +1633,12 @@ async function browse() {
 }
 if (KEEP) $("file").removeAttribute("accept");  // asking for "video" brings up the photo picker
 $("openBtn").onclick = $("openBtn2").onclick = () => { if (KEEP && !copying && Object.keys(shelf()).length) { showShelf(); $("shelfDlg").showModal(); } else browse(); };
+$("ytBtn").onclick = $("ytBtn2").onclick = askLink; $("ytCancel").onclick = () => $("ytDlg").close();
+$("ytForm").onsubmit = e => {
+  e.preventDefault(); const id = videoId($("ytLink").value);
+  if (!id) return $("ytErr").textContent = "That is not a link to a YouTube video. Copy it from the video’s page on YouTube.";
+  $("ytDlg").close(); openYouTube(id);
+};
 $("shelfAdd").onclick = () => { $("shelfDlg").close(); browse(); };
 $("file").onchange = e => pick(e.target.files[0]);
 $("logBtn").onclick = $("logBtn2").onclick = () => { $("logDlg").showModal(); showLog(); };
@@ -1155,12 +1647,12 @@ $("retryBtn").onclick = () => seekTo(now(), true);
 $("play").onclick = toggle; $("stop").onclick = stop; $("loop").onclick = toggleLoop; $("auto").onclick = toggleAuto; $("prev").onclick = () => step(-1); $("next").onclick = () => step(1);
 $("markStart").onclick = markStart; $("markEnd").onclick = markEnd;
 const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : $("player").requestFullscreen().then(() => {
-  if (touch && v.videoWidth > v.videoHeight) screen.orientation?.lock?.("landscape").catch(() => { });      // turn the phone's screen for a wide video
+  if (touch && film.videoWidth > film.videoHeight) screen.orientation?.lock?.("landscape").catch(() => { });      // turn the phone's screen for a wide video
 }).catch(() => toast("Full screen is not available here."));
 $("fs").onclick = fullscreen;
 document.addEventListener("fullscreenchange", () => $("fs").textContent = document.fullscreenElement ? "Exit full screen" : "Full screen");
 
-const at = e => { const r = $("track").getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * len; };
+const at = e => { const r = $("track").getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * total(); };
 // While a finger drags, ask for a new picture only when the last one has arrived: phones choke on a queue of jumps.
 let dragWas = false;
 $("track").onpointerdown = e => { if (!usable()) return; $("track").setPointerCapture(e.pointerId); dragWas = playing(); drag = at(e); goTo(drag); };
@@ -1183,7 +1675,7 @@ addEventListener("drop", e => { if (isFile(e)) { e.preventDefault(); document.bo
 // After a mouse click, let go of the button so that Space means play/pause again.
 document.addEventListener("click", e => { if (e.detail) e.target.closest("button")?.blur(); });
 document.addEventListener("keydown", e => {
-  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]") || document.body.classList.contains("flows")) return;
   if (e.target.matches("input:not([type=checkbox]),textarea,select")) return;
   const k = e.key.toLowerCase();
   if (k === " " && e.target.matches("button,input")) return;
